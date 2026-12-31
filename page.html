@@ -2441,7 +2441,7 @@ function skyFrame(now){
   for(const b of bits){b.a+=dt;b.vy+=420*dt;b.vx*=1-1.2*dt;b.vy*=1-.8*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.r+=b.vr*dt;g.save();g.translate(b.x,b.y);g.rotate(b.r);g.scale(1,Math.cos(b.a*7+b.r));g.fillStyle=b.c;g.globalAlpha=Math.max(0,1-b.a/2.6);g.fillRect(-b.s/2,-b.s/2,b.s,b.s);g.restore()}bits=bits.filter(b=>b.a<2.6);
   // theme scenes
   $$('canvas[data-scene]').forEach(e=>{const r=e.getBoundingClientRect();if(!r.width||r.bottom<0||r.top>H)return;const w=Math.round(r.width*D),h=Math.round(r.height*D);if(e.width!==w||e.height!==h){e.width=w;e.height=h}if(e.was!==e.dataset.scene){e.was=e.dataset.scene;e.t0=now}
-    const q=e.getContext('2d');q.setTransform(D,0,0,D,0,0);q.clearRect(0,0,r.width,r.height);q.save();q.lineCap=q.lineJoin='round';try{(SCENES[e.dataset.scene]||SCENES._)(q,r.width,r.height,RM?3:(now-e.t0)/1000)}catch(x){}q.restore()});
+    const q=e.getContext('2d');q.setTransform(D,0,0,D,0,0);q.clearRect(0,0,r.width,r.height);q.save();q.lineCap=q.lineJoin='round';try{(SCENES[e.dataset.scene]||SCENES._)(q,r.width,r.height,RM?5:(now-e.t0)/1000*(e.dataset.speed||1))}catch(x){}q.restore()});
   clock();requestAnimationFrame(skyFrame)}
 
 /* ---------------- one signature animation per theme, by the theme's name.
@@ -2451,6 +2451,33 @@ const box=(g,x,y,w,h,r,c)=>{g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,r);g
 const word=(g,s,x,y,px,c=INK)=>{g.fillStyle=c;g.font=`800 ${px}px Gabarito,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(s,x,y+px*.04)};
 const SCENES={
  _:(g,w,h,t)=>{for(let i=0;i<5;i++){const x=w*(.12+i*.19)+Math.sin(t+i)*6,y=h*(.35+.18*Math.sin(t*.8+i*2)),s=h*.3;g.strokeStyle='rgba(16,27,77,.4)';g.lineWidth=1.2;g.beginPath();g.moveTo(x,y);g.lineTo(w/2,h);g.stroke();drawKite(g,i,x,y,s,Math.sin(t+i)*.12)}},
+ // Box Office: a ticket from every film industry drops into one box, then the box shuts
+ 'Box Office':(g,w,h,t)=>{
+  const BLUE='#2F4DFF',NAVY='#101B4D',PALE='#B9C8FF',WHITE='#FFFFFF',YELLOW='#FFD233',DEEP='#2138C4';
+  const names=['Tollywood','Bollywood','Kollywood','Mollywood','Sandalwood','Hollywood'],looks=[[WHITE,NAVY],[NAVY,WHITE],[PALE,NAVY],[WHITE,NAVY],[NAVY,WHITE],[PALE,NAVY]],side=[-1,1,-.5,.8,-.9,.4];
+  const FALL=1.15,GAP=.42,SHUT=3.55,OPEN=7.3,LOOP=8.2,clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>x*x*(3-2*x),at=t%LOOP;
+  const bh=Math.min(h*.36,w*.3),bw=bh*1.75,d=bh*.24,inn=bw*.07,cx=w/2,base=h-Math.max(6,h*.05),lid=ease(clamp((at-SHUT)/.8))*(1-ease(clamp((at-OPEN)/.7)));
+  let sq=0;names.forEach((_,i)=>{const s=(at-(i*GAP+FALL*.92))/.5;if(s>0&&s<1)sq+=Math.sin(s*Math.PI)*.045*(1-s)});
+  const type=(s,x,y,max,size,color)=>{g.font=`800 ${size}px Gabarito,system-ui,sans-serif`;const m=g.measureText(s).width;if(m>max)g.font=`800 ${size*max/m}px Gabarito,system-ui,sans-serif`;g.fillStyle=color;g.textAlign='center';g.textBaseline='middle';g.fillText(s,x,y)};
+  const shape=(p,c)=>{g.fillStyle=c;g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+  g.save();g.translate(cx,base);g.scale(1+sq,1-sq);
+  // the inside of the box
+  shape([[-bw/2,-bh],[bw/2,-bh],[bw/2-inn,-bh-d],[-bw/2+inn,-bh-d]],NAVY);
+  // the tickets
+  const tw=bw*.68,th=tw*.34;
+  names.forEach((name,i)=>{const k=(at-i*GAP)/FALL;if(k<=0||k>=1)return;
+    const y0=-base-th,y1=-bh+th*1.1,x=side[i]*Math.min(w*.3,bw*.55)*Math.pow(1-k,1.4),y=y0+(y1-y0)*Math.pow(k,1.6);
+    g.save();g.translate(x,y);g.rotate(side[i]*.3*(1-k));
+    const r=th*.17,X=tw/2,Y=th/2;g.fillStyle=looks[i][0];g.beginPath();g.moveTo(-X,-Y);g.lineTo(X,-Y);g.lineTo(X,-r);g.arc(X,0,r,-Math.PI/2,Math.PI/2,true);g.lineTo(X,Y);g.lineTo(-X,Y);g.lineTo(-X,r);g.arc(-X,0,r,Math.PI/2,-Math.PI/2,true);g.closePath();g.fill();
+    g.strokeStyle=looks[i][1];g.globalAlpha=.35;g.lineCap='butt';g.lineWidth=Math.max(1,th*.035);g.setLineDash([th*.09,th*.08]);g.beginPath();g.moveTo(X-th*.55,-Y);g.lineTo(X-th*.55,Y);g.stroke();g.setLineDash([]);g.globalAlpha=1;
+    type(name,-th*.2,th*.04,tw-th*1.3,th*.56,looks[i][1]);g.restore()});
+  // flaps, hinged on the two sides, then the front
+  const a=(1-lid)*2.62;[-1,1].forEach(s=>{const L=bw/2,B=L-inn,dx=Math.cos(a),dy=Math.sin(a)*.62;shape([[s*L,-bh],[s*(L-L*dx),-bh-L*dy],[s*(B-B*dx),-bh-d-B*dy],[s*B,-bh-d]],s<0?PALE:'#CBD6FF')});
+  shape([[-bw/2,-bh],[bw/2,-bh],[bw/2,0],[-bw/2,0]],BLUE);g.fillStyle=DEEP;g.fillRect(-bw/2,-bh,bw,Math.max(2,bh*.035));
+  type('Box Office',0,-bh*.47,bw*.84,bh*.36,WHITE);
+  // the seal, the one yellow thing
+  const p=clamp((at-SHUT-.75)/.4)*(1-clamp((at-OPEN+.3)/.3));if(p>0){const r=bh*.17*(p<1?p*(1.6-.6*p):1);g.fillStyle=YELLOW;g.beginPath();g.arc(0,-bh-d*.42,r,0,Math.PI*2);g.fill();shape([[-r*.3,-bh-d*.42-r*.45],[r*.5,-bh-d*.42],[-r*.3,-bh-d*.42+r*.45]],NAVY)}
+  g.restore()},
  // umbrellas in the rain
  Baarish:(g,w,h,t)=>{g.strokeStyle='#2F4DFF';g.lineWidth=2.5;for(let i=0;i<46;i++){const y=mod(rnd(i)*h*1.4+t*h*(1.3+rnd(i+5)),h*1.4)-h*.2,x=mod(rnd(i+9)*w*1.2-y*.18,w);g.beginPath();g.moveTo(x,y);g.lineTo(x-3,y+h*.1);g.stroke()}
   [0,1,2].forEach(i=>{const s=h*.3,x=mod(w*(.2+i*.36)+t*18,w+s*2)-s,y=h*.62+Math.abs(Math.sin(t*4+i))*-5;g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.moveTo(x,y);g.lineTo(x,h*.93);g.stroke();g.fillStyle=['#2F4DFF','#FFD233','#101B4D'][i];g.beginPath();g.arc(x,y,s,Math.PI,0);for(let k=0;k<3;k++)g.arc(x+s*2/3-k*s*2/3,y,s/3,0,Math.PI,true);g.fill()})},
@@ -2587,7 +2614,7 @@ let mine=null; // the host's own choice, ahead of the server's echo
 const pickL=()=>boss()&&mine!=null?mine:S.pick,had=()=>new Set([...done(),...S.played]);
 function setPick(l){mine=l;key='';call({do:'pick',level:l});draw()}
 function picker(){const l=pickL(),d=had(),fresh=t=>{const ls=CAT.levels.map((x,i)=>i).filter(i=>themeOf(i)===t);return ls};
-  const e=sheet(`<h2>Pick a topic</h2>${PACKS.map((p,pi)=>`<p class="pack">${esc(p)}</p>${CAT.themes.map((x,t)=>x[1]!==p?'':`<div class="th"><b>${esc(x[0])}</b>${fresh(t).map((i,k,a)=>`<button type="button" data-l="${i}" class="${d.has(i)?'had':''}" aria-pressed="${i===l}" aria-label="${esc(x[0])}${a.length>1?', part '+(k+1):''}${d.has(i)?', played':''}">${a.length>1?k+1:'Play'}</button>`).join('')}</div>`).join('')}<div class="th"><b>A mix of these</b><button type="button" data-l="${N+pi}" aria-pressed="${N+pi===l}">Mix</button></div>`).join('')}<p class="soft" style="margin-top:14px;font-size:15px">Each part is ten questions. The ones you’ve played are crossed out.</p>`);e.dataset.kind='picker';
+  const e=sheet(`<h2>Pick a topic</h2>${PACKS.map((p,pi)=>`<p class="pack">${esc(p)}</p>${CAT.themes.map((x,t)=>x[1]!==p?'':`<div class="th"><b>${esc(x[0])}</b>${fresh(t).map((i,k,a)=>`<button type="button" data-l="${i}" class="${d.has(i)?'had':''}" aria-pressed="${i===l}" aria-label="${esc(x[0])}${a.length>1?', part '+(k+1):''}${d.has(i)?', played':''}">${a.length>1?k+1:'Play'}</button>`).join('')}</div>`).join('')}${CAT.themes.filter(x=>x[1]===p).length>1?`<div class="th"><b>A mix of these</b><button type="button" data-l="${N+pi}" aria-pressed="${N+pi===l}">Mix</button></div>`:''}`).join('')}<p class="soft" style="margin-top:14px;font-size:15px">Each part is ten questions. The ones you’ve played are crossed out.</p>`);e.dataset.kind='picker';
   $$('#sheet [data-l]').forEach(b=>b.onclick=()=>{beep(330,.12,.05,620);shut();setPick(+b.dataset.l)})}
 const topic=()=>{const l=pickL(),b=boss(),in1=`<canvas data-scene="${esc(scene(l))}" aria-hidden="true"></canvas><span><span class="g"><b>${esc(lname(l))}</b><span class="soft">${mixed(l)?'Ten questions from everywhere in it':esc(CAT.themes[themeOf(l)][1])+', ten questions'}</span></span>${b?'<u>Change</u>':''}</span>`;return b?`<button class="topic" id="tp" type="button">${in1}</button>`:`<div class="topic">${in1}</div>`};
 const startGame=()=>call({do:'start',level:pickL(),played:done()});
@@ -2601,7 +2628,7 @@ function lobby(){const n=S.players.length,b=boss();
   const txt=`Play ${NAME} with me. Room ${S.room}:`;$('#inv').onclick=()=>send(txt,link());
   $('#qrb').onclick=()=>sheet(`<h2>Scan to join</h2>${qr(link())}<p style="text-align:center;font-weight:700;margin-bottom:16px;overflow-wrap:anywhere">${esc(link().replace(/^https?:\/\//,''))}</p><a class="b" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(txt+' '+link())}">Send on WhatsApp</a>`);
   if(b){$('#go').onclick=startGame;$('#tp').onclick=picker;S.players.filter(p=>p.id!==S.me).forEach(p=>{const e=$(`[data-p="${p.id}"]`);e.style.cursor='pointer';e.tabIndex=0;e.setAttribute('role','button');e.setAttribute('aria-label',`${p.name}, tap to remove`);e.onclick=()=>sure(`Remove ${esc(p.name)}?`,'They won’t be able to come back to this room.','Remove',()=>call({do:'kick',id:p.id}));e.onkeydown=x=>{if(x.key==='Enter')e.onclick()}})}}
-function cdown(){mine=null;page('count',`${bar()}<div class="start"><canvas data-scene="${esc(scene(S.level))}" aria-hidden="true"></canvas><h2>${esc(tname(S.level))}</h2><p>${(S.n||10)-S.q} questions, ${S.secs} seconds each</p><div id="cd" role="timer"></div></div>`)}
+function cdown(){mine=null;page('count',`${bar()}<div class="start"><canvas data-speed="1.3" data-scene="${esc(scene(S.level))}" aria-hidden="true"></canvas><h2>${esc(tname(S.level))}</h2><p>${(S.n||10)-S.q} questions, ${S.secs} seconds each</p><div id="cd" role="timer"></div></div>`)}
 function ask(){const m=me();
   page('ask',`<div class="ground say up1">${bar(`${S.q+1} of ${S.n||10}`,'<span id="sec"></span>')}<div class="time" aria-hidden="true"><i></i></div><h2 class="qq">${esc(S.prompt)}</h2>${S.hint?`<p class="soft">${esc(S.hint)}</p>`:''}
   ${m.done?`<div class="mine"><span class="soft">You said</span><b>${esc(m.answer)}</b></div>`:`<form id="f"><input id="w" maxlength="60" placeholder="Your answer" aria-label="Your answer" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="send"><button class="b go">Lock in</button></form><p class="msg" role="alert" style="margin-top:8px"></p><div class="near"></div>`}</div>
