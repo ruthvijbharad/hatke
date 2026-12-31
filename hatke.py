@@ -34,9 +34,10 @@ CATALOGUE = ''
 PAGE = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'page.html'), encoding='utf-8').read()     # everything the player sees
 def beside(name):
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name), 'rb') as f: return f.read()
-FILES = {'/icon.svg': ('image/svg+xml', beside('icon.svg')), '/icon.png': ('image/png', beside('icon.png')), '/card.png': ('image/png', beside('card.png')),
-         '/app.webmanifest': ('application/manifest+json', json.dumps(dict(name=BRAND, short_name=BRAND, start_url='/', display='standalone', background_color='#E6E7E8', theme_color='#E6E7E8',
-                              icons=[dict(src='/icon.png', sizes='512x512', type='image/png'), dict(src='/icon.svg', sizes='any', type='image/svg+xml')])).encode())}
+SVG, PNG, CARD = ('image/svg+xml', beside('black-sheep.svg')), ('image/png', beside('black-sheep.png')), ('image/png', beside('black-sheep-card.png'))
+FILES = {'/black-sheep.svg': SVG, '/black-sheep.png': PNG, '/black-sheep-card.png': CARD, '/icon.svg': SVG, '/icon.png': PNG, '/card.png': CARD, '/favicon.ico': PNG,      # the old names still answer, with the new pictures
+         '/app.webmanifest': ('application/manifest+json', json.dumps(dict(name=BRAND, short_name=BRAND, start_url='/', display='standalone', background_color='#1D1E22', theme_color='#1D1E22',
+                              icons=[dict(src='/black-sheep.png', sizes='512x512', type='image/png'), dict(src='/black-sheep.svg', sizes='any', type='image/svg+xml')])).encode())}
 
 def norm(s):
     s = unicodedata.normalize('NFKD', str(s)).encode('ascii', 'ignore').decode()
@@ -243,7 +244,7 @@ class Line:
                 self.idle.append(c)
             except (OSError, http.client.HTTPException): pass
     def call(self, method, path='', body=None, head=None):
-        head = {'User-Agent': 'Hatke party game (python)', **(head or {})}
+        head = {'User-Agent': 'Black Sheep party game (python)', **(head or {})}
         while True:
             try: c, old = self.idle.pop(), True
             except IndexError: c, old = self.open(), False
@@ -544,7 +545,9 @@ class Room:
     def jump(self, me, d):
         to, lv, q = d.get('to'), d.get('level'), d.get('q')
         if to == 'freeze': self.freeze = not self.freeze
-        elif to == 'lobby': self.go('lobby')
+        elif to == 'lobby':
+            if type(lv) is int and 0 <= lv < N + len(PACKS): self.pick = lv
+            self.go('lobby')
         elif to in ('count', 'ask', 'end'):
             if type(lv) is not int or not 0 <= lv < N + len(PACKS): lv = self.level
             q = q if type(q) is int and 0 <= q < 10 else 0
