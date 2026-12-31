@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""HATKE: a party game where the answer nobody else thinks of wins.
+"""BLACK SHEEP: a party game where the answer nobody else thinks of wins.
 
 Play on your own computer:   python3 hatke.py
 Share it with anyone:        python3 hatke.py --share
+Test it on your own:         python3 hatke.py --test    (opens the private admin page, nothing is public)
 Put it online for good:      see README.md
 Needs Python 3.8 or newer, nothing else.
 """
@@ -10,7 +11,7 @@ import base64, difflib, functools, getpass, hashlib, hmac, html, http.client, js
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import webbrowser
 
-BRAND = 'Hatke'         # the game's name, everywhere players see it
+BRAND = 'Black Sheep'   # the game's name, everywhere players see it
 MAX_PLAYERS = 8
 MAX_ROOMS = 400
 SECONDS = 25           # time to answer
@@ -381,12 +382,14 @@ class Room:
         self.phase, self.ends, self.paused = 'lobby', None, None
         self.vote = self.verdict = None
         self.log, self.tips, self.refs, self.says = [], [], [], 0
+        self.test = self.freeze = False         # only the admin page makes test rooms
+        self.lean = 1                           # do the made-up players vote for or against?
 
     def by(self, token): return next((p for p in self.players if token and p['token'] == token), None)
-    def online(self, p): return time.monotonic() - p['seen'] < AWAY
+    def online(self, p): return bool(p.get('bot')) or time.monotonic() - p['seen'] < AWAY
     def head(self):
         """The host: whoever has been here longest. If they drop off, the next player online covers."""
-        return next((p for p in self.players if self.online(p)), None)
+        return next((p for p in self.players if self.online(p) and not p.get('bot')), None)
 
     def pause(self, on):
         if on and self.paused is None and self.ends and self.phase in ('count', 'ask', 'reveal'):
@@ -519,19 +522,98 @@ class Room:
     def tick(self):
         now = time.monotonic()
         if self.phase in ('lobby', 'end', 'final'):
-            self.players = [p for p in self.players if now - p['seen'] < 600]
+            self.players = [p for p in self.players if p.get('bot') or now - p['seen'] < 600]
             return
         if self.paused is not None: return
         here = [p for p in self.players if self.online(p)]
-        if not here:                       # everyone vanished: hold the clock
+        if all(p.get('bot') for p in here):                       # everyone vanished: hold the clock
             if self.ends: self.ends += 0.25
             return
+        if self.freeze and self.ends: self.ends += 0.25
+        if self.test:
+            was = self.phase, self.q
+            self.puppets(now)
+            if (self.phase, self.q) != was or not self.ends: return
         over = now >= self.ends
         if self.phase == 'count' and over: self.go('ask', SECONDS)
         elif self.phase == 'ask' and not (over and any(p['busy'] for p in here) and now < self.ends + 3) and (over or all(p['answer'] for p in here)): self.reveal()
         elif self.phase == 'reveal' and self.vote:
             if over or all(p['id'] in self.vote['cast'] for p in here if p['id'] != self.vote['id']): self.settle()
         elif self.phase == 'reveal' and (over or all(p['ready'] for p in here)): self.next_q()
+
+    # ---------------- test rooms: made-up players, and jumping to any screen. Only for whoever holds the owner key
+    def pick_for(self, style):
+        """An answer to the question on screen: 0 the most common, 1 in the middle, 2 the rarest."""
+        keys = sorted(self.Q.parts, key=lambda k: points(self.Q.parts[k]))
+        k = keys[[0, len(keys) // 2, -1][style]]
+        return (k, self.Q.parts[k]), self.Q.name.get(k, k)
+
+    def fill(self, p, style):
+        if style == 3: p['tries'] = ['My own idea']            # one that is never on a list
+        else:
+            hit, raw = self.pick_for(style)
+            p.update(answer=hit[0], parts=hit[1], pts=points(hit[1]), shown=self.Q.name.get(hit[0], raw))
+
+    def puppets(self, now):
+        bots = [p for p in self.players if p.get('bot')]
+        if self.phase == 'ask':
+            into = SECONDS - (self.ends - now)
+            for i, p in enumerate(bots):
+                if self.phase != 'ask': return
+                if p['answer'] or p['tries'] or into < 2 + i * 1.3: continue
+                if (p['bot'] - 1) % 4 == 3: self.fill(p, 3)
+                else: self.accept(p, *self.pick_for((p['bot'] - 1) % 4))
+        elif self.phase == 'reveal' and self.vote:
+            if VOTE_SECONDS - (self.ends - now) > 3:
+                for i, p in enumerate(bots):
+                    if p['id'] != self.vote['id']: self.vote['cast'].setdefault(p['id'], 1 + i % 3 if self.lean else 0)
+        elif self.phase == 'reveal':
+            for p in bots: p['ready'] = True
+
+    def set_bots(self, n):
+        self.players = [p for p in self.players if not p.get('bot')]
+        for i, name in enumerate(['Riya', 'Kabir', 'Zoya', 'Jugaadu Rickshaw', 'Om', 'Tara', 'Dev'][:n]):
+            p, bad = self.join(name, None)
+            if p: p['bot'] = i + 1
+
+    def jump(self, me, d):
+        """Straight to one screen of one question, with made-up answers where they are needed."""
+        to, lv, q = d.get('to'), d.get('level'), d.get('q')
+        if type(d.get('bots')) is int: self.set_bots(max(0, min(MAX_PLAYERS - 1, d['bots'])))
+        if to == 'freeze': self.freeze = not self.freeze
+        elif to == 'lean': self.lean = 1 - self.lean
+        elif to == 'skip':
+            if self.phase in ('count', 'ask', 'reveal') and self.ends: self.ends = time.monotonic()
+            for p in self.players: p['ready'] = True
+        elif to == 'lobby': self.go('lobby')
+        elif to in ('count', 'ask', 'results', 'vote', 'myvote', 'end'):
+            if type(lv) is not int or not 0 <= lv < N + len(PACKS): lv = self.level
+            q = q if type(q) is int and 0 <= q < 10 else 0
+            if lv != self.level or len(self.refs) != 10: self.refs = self.choose(lv)
+            self.level, self.log, self.verdict = lv, [{} for _ in range(q)], None
+            for p in self.players: p['score'] = 0
+            if to == 'end': q, self.log = 0, []
+            while True:
+                self.q = q - 1
+                self.next_q()
+                if to == 'count': self.go('count', 3.2)
+                elif to == 'ask': self.go('ask', SECONDS)
+                else:
+                    if to in ('vote', 'myvote') and self.Q.full: return {'bad': 'This question has a complete list, so it has no voting. Pick another one.'}
+                    bots = [p for p in self.players if p.get('bot')]
+                    if to in ('vote', 'myvote') and not bots: return {'bad': 'Voting needs at least one made-up player.'}
+                    for p in self.players: self.fill(p, 3 if to == 'myvote' and p is me or to == 'vote' and p is bots[0] else 1 if p is me else (p['bot'] - 1 + q) % 3 if p.get('bot') else 0)
+                    self.reveal()
+                    if to == 'end':
+                        q += 1
+                        if q < 10: continue
+                        self.finish()
+                    if to == 'vote':
+                        bots[0]['pleaded'] = True
+                        self.vote = dict(id=bots[0]['id'], word='My own idea', cast={}, left=REVEAL_SECONDS)
+                        self.ends = time.monotonic() + VOTE_SECONDS
+                break
+        return {}
 
     def turn_down(self, p, near):
         if p['helps'] >= 3: near = []          # three per question, so it can't be used to fish
@@ -636,7 +718,7 @@ class Room:
     def view(self, me):
         show, head, now = self.phase in ('reveal', 'end', 'final'), self.head(), time.monotonic()
         out = dict(room=self.code, phase=self.phase, head=head and head['id'], paused=self.paused is not None, level=self.level, q=self.q, pick=self.pick, played=self.played, max=MAX_PLAYERS,
-                   left=max(0, round(self.ends - now, 2)) if self.ends else self.paused, secs=SECONDS, me=me['id'],
+                   left=max(0, round(self.ends - now, 2)) if self.ends else self.paused, secs=SECONDS, me=me['id'], **(dict(test=dict(freeze=self.freeze, lean=self.lean)) if self.test else {}),
                    players=[dict(id=p['id'], name=p['name'], color=p['color'], score=p['score'], total=p['total'], wins=p['wins'], on=self.online(p), done=bool(p['answer']), ready=p['ready'],
                                  **(dict(say=p['say'][:2]) if p['say'] and now - p['say'][2] < 3 else {}),
                                  **(dict(answer=p['answer'] and p['shown'], pts=p['pts'], parts=p['parts'], clash=p['clash'], tries=p['tries'] if p is me and self.phase == 'reveal' and self.can_plead(p) else []) if show or p is me else {}))
@@ -675,9 +757,10 @@ def quiz(day):
 class Till:
     """UPI payments, approved by hand on the owner page."""
     def __init__(self):
-        self.upi = os.environ.get('UPI_ID', '').strip()
+        test = '--test' in sys.argv            # on your own computer only: a made-up UPI ID and a fresh key, so every screen can be opened
+        self.upi = 'nobody@test' if test else os.environ.get('UPI_ID', '').strip()
         self.name = os.environ.get('UPI_NAME', BRAND).strip() or BRAND
-        self.owner = os.environ.get('OWNER_KEY', '').strip()
+        self.owner = secrets.token_hex(8) if test else os.environ.get('OWNER_KEY', '').strip()
         try: self.price = max(1, int(os.environ.get('PASS_PRICE') or 49))
         except ValueError: self.price = 49
         self.open = bool(re.fullmatch(r'[A-Za-z0-9.\-_]{2,256}@[A-Za-z0-9.]{2,64}', self.upi)) and len(self.owner) >= 12
@@ -710,10 +793,11 @@ def play_daily(do, d, ip):
         until = TILL.valid(d.get('pass'))
         return dict(day=today(), date=time.strftime('%Y-%m-%d', time.gmtime(t)), left=int(86400 - t % 86400), levels=QUIZ_LEVELS, per=QUIZ_LENGTH, secs=SECONDS,
                     until=until and until - today() + 1, price=TILL.price, days=PASS_DAYS, open=TILL.open)
+    boss = bool(d.get('key')) and allow(ip, 'adminkey', 200, 60) and TILL.is_owner(d['key'])
     if do in ('quiz', 'quizans'):
         day, lv = d.get('day'), d.get('level')
-        if type(day) is not int or type(lv) is not int or day not in (today(), today() - 1) or not 0 <= lv < QUIZ_LEVELS: return {'old': 1}
-        if lv and not TILL.valid(d.get('pass')): return {'lock': 1}
+        if type(day) is not int or type(lv) is not int or not (day in (today(), today() - 1) or boss and 0 < day < 9999) or not 0 <= lv < QUIZ_LEVELS: return {'old': 1}
+        if lv and not boss and not TILL.valid(d.get('pass')): return {'lock': 1}
         refs = quiz(day)[lv]
         if do == 'quiz': return dict(qs=[[question(*r).text, question(*r).hint] for r in refs])
         if not allow(ip, 'quiz', 120, 60): return {'bad': 'Slow down a little.'}
@@ -770,6 +854,45 @@ def play_daily(do, d, ip):
             for c in [c for c, t in TILL.waiting.items() if now - t[1] > 86400]: TILL.waiting.pop(c)
             wait = [dict(code=c, mins=int((now - t[0]) / 60), here=now - t[1] < 15) for c, t in sorted(TILL.waiting.items(), key=lambda x: -x[1][0])]
         return dict(waiting=wait, open=TILL.open, upi=TILL.upi, price=TILL.price, **(dict(code=code, unlock=TILL.unlock(code)) if code and not d.get('drop') else {}))
+
+def play_admin(d, ip):
+    """The admin page. Every call needs the owner key."""
+    if not allow(ip, 'admin', 240, 60) or not TILL.is_owner(d.get('key', '')):
+        if not allow(ip, 'adminbad', 10, 300): return {'bad': 'Too many tries. Wait a few minutes.'}
+        return {'bad': 'That key isn’t right.' if len(TILL.owner) >= 12 else 'Set OWNER_KEY on Render first (12 letters or more).'}
+    op, lv, q = d.get('op'), d.get('level'), d.get('q')
+    if op == 'info': return dict(day=today(), quiz=[QUIZ_LEVELS, QUIZ_LENGTH], open=TILL.open, qs=[[x['q'] for x in l['qs']] for l in LEVELS])
+    if op == 'pass': return dict(ok=TILL.make(TILL.new_code())) 
+    if op == 'day':
+        day = d.get('day')
+        return dict(qs=[[[*r, question(*r).text] for r in l] for l in quiz(day)]) if type(day) is int and 0 < day < 9999 else {'bad': 'Pick a day.'}
+    if op == 'answers' and type(lv) is int and type(q) is int and 0 <= lv < N and 0 <= q < len(LEVELS[lv]['qs']):
+        Q, raw = question(lv, q), str(d.get('word') or '')[:60]
+        if raw.strip():
+            hit = Q.check(raw) or Q.alike(raw)
+            return dict(hit=[Q.name.get(hit[0], hit[0]), points(hit[1]), *hit[1]] if hit else None, near=[] if hit else Q.near(raw))
+        keys = sorted(Q.parts, key=lambda k: points(Q.parts[k]))
+        some = keys if len(keys) <= 300 else [keys[i * (len(keys) - 1) // 299] for i in range(300)]
+        return dict(text=Q.text, hint=Q.hint, full=Q.full, count=len(keys), list=[[Q.name.get(k, k), points(Q.parts[k]), *Q.parts[k]] for k in some])
+    if op == 'room':
+        r = new_room()
+        if not r: return {'bad': 'All rooms are full right now.'}
+        with r.lock:
+            r.test = True
+            p, bad = r.join(d.get('name') or 'Me', None)
+            if bad: return {'bad': bad}
+            got = r.jump(p, d)
+            return dict(r.view(p), token=p['token'], **got)
+    if op == 'jump':
+        r = ROOMS.get(str(d.get('room', '')).upper()[:4])
+        if not r or not r.test: return {'bad': 'That isn’t a test room.'}
+        with r.lock:
+            p = r.by(d.get('token'))
+            if not p: return {'bad': 'You’re not in that room.'}
+            p['seen'] = time.monotonic()
+            got = r.jump(p, d)
+            return dict(r.view(p), **got)
+    return {'bad': 'Not a thing.'}
 
 ROOMS, DOOR, HITS = {}, threading.Lock(), {}
 def allow(ip, what, most, secs):
@@ -828,7 +951,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(json.dumps(dict(rooms=len(ROOMS), ai=ai)).encode())
         if path == '/robots.txt': return self.send(b'User-agent: *\nAllow: /$\nDisallow: /', 'text/plain')
         code = path.strip('/').upper()
-        special = {'DAILY': 'Today’s %s quiz' % BRAND, 'OWNER': BRAND + ' owner'}.get(code)
+        special = {'DAILY': 'Today’s %s quiz' % BRAND, 'OWNER': BRAND + ' owner', 'ADMIN': BRAND + ' admin'}.get(code)
         if path != '/' and not special and not re.fullmatch('[A-Z]{4}', code):
             self.send_response(302)
             self.send_header('Location', '/')
@@ -857,6 +980,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def play(self, d):
         do, ip = d.get('do'), (self.headers.get('X-Forwarded-For') or self.client_address[0]).split(',')[0].strip()
+        if do == 'admin': return play_admin(d, ip)
         if do in ('day', 'quiz', 'quizans', 'buy', 'paid', 'owner'): return play_daily(do, d, ip)
         if do == 'demo':
             if not allow(ip, 'demo', 60, 60): return {'bad': 'Slow down a little.'}
@@ -953,14 +1077,15 @@ def main():
     if not srv: sys.exit('Could not open a port.')
     threading.Thread(target=ticker, daemon=True).start()
     print('  AI check: ' + ('on (%s)' % JUDGE.kind if JUDGE.key else 'off. The list, spelling help and voting still work. To add a key: python3 hatke.py --key'), flush=True)
-    if online: print('Hatke is running on port %d' % srv.server_port, flush=True)
+    if online: print(BRAND + ' is running on port %d' % srv.server_port, flush=True)
     else:
         ip = lan_ip()
         LAN = 'http://%s:%d' % (ip, srv.server_port)
-        print('\n  HATKE is running.\n\n  On this computer:    http://localhost:%d\n  On the same Wi-Fi:   %s\n\n  Keep this window open. Ctrl+C stops it.' % (srv.server_port, LAN), flush=True)
+        print('\n  ' + BRAND.upper() + ' is running.\n\n  On this computer:    http://localhost:%d\n  On the same Wi-Fi:   %s\n\n  Keep this window open. Ctrl+C stops it.' % (srv.server_port, LAN), flush=True)
+        if '--test' in sys.argv: print('\n  Admin page, on this computer:            http://localhost:%d/admin#k=%s\n  Admin page, on a phone on the same Wi-Fi: %s/admin#k=%s' % (srv.server_port, TILL.owner, LAN, TILL.owner), flush=True)
         if sys.platform == 'darwin' and shutil.which('caffeinate'): subprocess.Popen(['caffeinate', '-i', '-w', str(os.getpid())])
         if '--share' in sys.argv: threading.Thread(target=share, args=(srv.server_port,), daemon=True).start()
-        elif not os.environ.get('NO_OPEN'): threading.Timer(0.5, lambda: webbrowser.open('http://localhost:%d' % srv.server_port)).start()
+        elif not os.environ.get('NO_OPEN'): threading.Timer(0.5, lambda: webbrowser.open('http://localhost:%d%s' % (srv.server_port, '/admin#k=' + TILL.owner if '--test' in sys.argv else ''))).start()
     try: srv.serve_forever()
     except KeyboardInterrupt: print('\n  Stopped. Bye!')
 
