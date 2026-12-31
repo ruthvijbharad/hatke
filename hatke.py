@@ -384,13 +384,12 @@ class Room:
         self.vote = self.verdict = None
         self.log, self.tips, self.refs, self.says = [], [], [], 0
         self.test = self.freeze = False         # only the admin page makes test rooms
-        self.lean = 1                           # do the made-up players vote for or against?
 
     def by(self, token): return next((p for p in self.players if token and p['token'] == token), None)
-    def online(self, p): return bool(p.get('bot')) or time.monotonic() - p['seen'] < AWAY
+    def online(self, p): return time.monotonic() - p['seen'] < AWAY
     def head(self):
         """The host: whoever has been here longest. If they drop off, the next player online covers."""
-        return next((p for p in self.players if self.online(p) and not p.get('bot')), None)
+        return next((p for p in self.players if self.online(p)), None)
 
     def pause(self, on):
         if on and self.paused is None and self.ends and self.phase in ('count', 'ask', 'reveal'):
@@ -523,18 +522,14 @@ class Room:
     def tick(self):
         now = time.monotonic()
         if self.phase in ('lobby', 'end', 'final'):
-            self.players = [p for p in self.players if p.get('bot') or now - p['seen'] < 600]
+            self.players = [p for p in self.players if now - p['seen'] < 600]
             return
         if self.paused is not None: return
         here = [p for p in self.players if self.online(p)]
-        if all(p.get('bot') for p in here):                       # everyone vanished: hold the clock
+        if not here:                       # everyone vanished: hold the clock
             if self.ends: self.ends += 0.25
             return
-        if self.freeze and self.ends: self.ends += 0.25
-        if self.test:
-            was = self.phase, self.q
-            self.puppets(now)
-            if (self.phase, self.q) != was or not self.ends: return
+        if self.freeze and self.phase != 'count': self.ends += 0.25
         over = now >= self.ends
         if self.phase == 'count' and over: self.go('ask', SECONDS)
         elif self.phase == 'ask' and not (over and any(p['busy'] for p in here) and now < self.ends + 3) and (over or all(p['answer'] for p in here)): self.reveal()
@@ -542,79 +537,29 @@ class Room:
             if over or all(p['id'] in self.vote['cast'] for p in here if p['id'] != self.vote['id']): self.settle()
         elif self.phase == 'reveal' and (over or all(p['ready'] for p in here)): self.next_q()
 
-    # ---------------- test rooms: made-up players, and jumping to any screen. Only for whoever holds the owner key
-    def pick_for(self, style):
-        """An answer to the question on screen: 0 the most common, 1 in the middle, 2 the rarest."""
-        keys = sorted(self.Q.parts, key=lambda k: points(self.Q.parts[k]))
-        k = keys[[0, len(keys) // 2, -1][style]]
-        return (k, self.Q.parts[k]), self.Q.name.get(k, k)
-
-    def fill(self, p, style):
-        if style == 3: p['tries'] = ['My own idea']            # one that is never on a list
-        else:
-            hit, raw = self.pick_for(style)
-            p.update(answer=hit[0], parts=hit[1], pts=points(hit[1]), shown=self.Q.name.get(hit[0], raw))
-
-    def puppets(self, now):
-        bots = [p for p in self.players if p.get('bot')]
-        if self.phase == 'ask':
-            into = SECONDS - (self.ends - now)
-            for i, p in enumerate(bots):
-                if self.phase != 'ask': return
-                if p['answer'] or p['tries'] or into < 2 + i * 1.3: continue
-                if (p['bot'] - 1) % 4 == 3: self.fill(p, 3)
-                else: self.accept(p, *self.pick_for((p['bot'] - 1) % 4))
-        elif self.phase == 'reveal' and self.vote:
-            if VOTE_SECONDS - (self.ends - now) > 3:
-                for i, p in enumerate(bots):
-                    if p['id'] != self.vote['id']: self.vote['cast'].setdefault(p['id'], 1 + i % 3 if self.lean else 0)
-        elif self.phase == 'reveal':
-            for p in bots: p['ready'] = True
-
-    def set_bots(self, n):
-        self.players = [p for p in self.players if not p.get('bot')]
-        for i, name in enumerate(['Riya', 'Kabir', 'Zoya', 'Jugaadu Rickshaw', 'Om', 'Tara', 'Dev'][:n]):
-            p, bad = self.join(name, None)
-            if p: p['bot'] = i + 1
-
+    # ---------------- test rooms, for whoever holds the owner key: straight to any screen of any question
     def jump(self, me, d):
-        """Straight to one screen of one question, with made-up answers where they are needed."""
         to, lv, q = d.get('to'), d.get('level'), d.get('q')
-        if type(d.get('bots')) is int: self.set_bots(max(0, min(MAX_PLAYERS - 1, d['bots'])))
         if to == 'freeze': self.freeze = not self.freeze
-        elif to == 'lean': self.lean = 1 - self.lean
-        elif to == 'skip':
-            if self.phase in ('count', 'ask', 'reveal') and self.ends: self.ends = time.monotonic()
-            for p in self.players: p['ready'] = True
         elif to == 'lobby': self.go('lobby')
-        elif to in ('count', 'ask', 'results', 'vote', 'myvote', 'end'):
+        elif to in ('count', 'ask', 'end'):
             if type(lv) is not int or not 0 <= lv < N + len(PACKS): lv = self.level
             q = q if type(q) is int and 0 <= q < 10 else 0
             if lv != self.level or len(self.refs) != 10: self.refs = self.choose(lv)
-            self.level, self.log, self.verdict = lv, [{} for _ in range(q)], None
-            for p in self.players: p['score'] = 0
-            if to == 'end': q, self.log = 0, []
-            while True:
+            self.level, self.log, self.verdict, me['score'] = lv, [{} for _ in range(q)], None, 0
+            if to == 'end':                # a finished game: a middling answer to each question
+                self.log, self.q = [], -1
+                for _ in range(10):
+                    self.next_q()
+                    keys = sorted(self.Q.parts, key=lambda k: points(self.Q.parts[k]))
+                    k = keys[len(keys) // 2]
+                    me.update(answer=k, parts=self.Q.parts[k], pts=points(self.Q.parts[k]), shown=self.Q.name.get(k, k))
+                    self.reveal()
+                self.finish()
+            else:
                 self.q = q - 1
                 self.next_q()
-                if to == 'count': self.go('count', 3.2)
-                elif to == 'ask': self.go('ask', SECONDS)
-                else:
-                    if to in ('vote', 'myvote') and self.Q.full: return {'bad': 'This question has a complete list, so it has no voting. Pick another one.'}
-                    bots = [p for p in self.players if p.get('bot')]
-                    if to in ('vote', 'myvote') and not bots: return {'bad': 'Voting needs at least one made-up player.'}
-                    for p in self.players: self.fill(p, 3 if to == 'myvote' and p is me or to == 'vote' and p is bots[0] else 1 if p is me else (p['bot'] - 1 + q) % 3 if p.get('bot') else 0)
-                    self.reveal()
-                    if to == 'end':
-                        q += 1
-                        if q < 10: continue
-                        self.finish()
-                    if to == 'vote':
-                        bots[0]['pleaded'] = True
-                        self.vote = dict(id=bots[0]['id'], word='My own idea', cast={}, left=REVEAL_SECONDS)
-                        self.ends = time.monotonic() + VOTE_SECONDS
-                break
-        return {}
+                self.go('count', 3.2) if to == 'count' else self.go('ask', SECONDS)
 
     def turn_down(self, p, near):
         if p['helps'] >= 3: near = []          # three per question, so it can't be used to fish
@@ -719,7 +664,7 @@ class Room:
     def view(self, me):
         show, head, now = self.phase in ('reveal', 'end', 'final'), self.head(), time.monotonic()
         out = dict(room=self.code, phase=self.phase, head=head and head['id'], paused=self.paused is not None, level=self.level, q=self.q, pick=self.pick, played=self.played, max=MAX_PLAYERS,
-                   left=max(0, round(self.ends - now, 2)) if self.ends else self.paused, secs=SECONDS, me=me['id'], **(dict(test=dict(freeze=self.freeze, lean=self.lean)) if self.test else {}),
+                   left=max(0, round(self.ends - now, 2)) if self.ends else self.paused, secs=SECONDS, me=me['id'], **(dict(test=dict(freeze=self.freeze)) if self.test else {}),
                    players=[dict(id=p['id'], name=p['name'], color=p['color'], score=p['score'], total=p['total'], wins=p['wins'], on=self.online(p), done=bool(p['answer']), ready=p['ready'],
                                  **(dict(say=p['say'][:2]) if p['say'] and now - p['say'][2] < 3 else {}),
                                  **(dict(answer=p['answer'] and p['shown'], pts=p['pts'], parts=p['parts'], clash=p['clash'], tries=p['tries'] if p is me and self.phase == 'reveal' and self.can_plead(p) else []) if show or p is me else {}))
@@ -902,11 +847,11 @@ def play_admin(d, ip):
         r = new_room()
         if not r: return {'bad': 'All rooms are full right now.'}
         with r.lock:
-            r.test = True
+            r.test = r.freeze = True           # the clock waits until the admin starts it
             p, bad = r.join(d.get('name') or 'Me', None)
             if bad: return {'bad': bad}
-            got = r.jump(p, d)
-            return dict(r.view(p), token=p['token'], **got)
+            r.jump(p, d)
+            return dict(r.view(p), token=p['token'])
     if op == 'jump':
         r = ROOMS.get(str(d.get('room', '')).upper()[:4])
         if not r or not r.test: return {'bad': 'That isn’t a test room.'}
@@ -914,8 +859,8 @@ def play_admin(d, ip):
             p = r.by(d.get('token'))
             if not p: return {'bad': 'You’re not in that room.'}
             p['seen'] = time.monotonic()
-            got = r.jump(p, d)
-            return dict(r.view(p), **got)
+            r.jump(p, d)
+            return r.view(p)
     return {'bad': 'Not a thing.'}
 
 ROOMS, DOOR, HITS = {}, threading.Lock(), {}

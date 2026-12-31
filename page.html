@@ -96,6 +96,10 @@ dialog{border:0;background:var(--paper);padding:22px 20px max(20px,env(safe-area
 @media(min-width:900px){.home .hero{min-height:calc(100dvh - 58px)}.home .hero .ground{background:none;box-shadow:none;clip-path:none;color:#fff}.home .hero .ground .soft{color:#DCE3FF}.home .hero .b.go{background:#fff;color:var(--go)}.home .hero .b:not(.go){background:var(--ink);color:#fff}.home .about{padding-bottom:96px}}
 .tag{left:auto}dialog,dialog .icon{color:var(--ink)}
 .many .up{height:68px}.many .up strong{-webkit-line-clamp:1}.many .up .slot{width:42px;height:42px}.pay li .soft{min-width:45%}
+/* admin */
+select{width:100%;height:54px;border:0;border-radius:16px;padding:0 14px;background:var(--mist);color:var(--ink);font:600 17px Gabarito,sans-serif;text-overflow:ellipsis}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two .b{font-size:17px;padding:8px 10px}
+.qrow{display:block;width:100%;text-align:left;padding:12px 0;border-bottom:2px solid var(--line);font-weight:600;min-height:48px}.al{list-style:none;padding:0}.al li{display:flex;align-items:center;gap:12px;border-bottom:2px solid var(--line);min-height:48px;padding:6px 0}.al li>:first-child{flex:1;text-align:left;font-weight:700;overflow-wrap:anywhere;min-height:44px;display:flex;align-items:center}.al small{color:var(--soft);white-space:nowrap}.al b{min-width:2ch;text-align:right;font-size:20px;font-variant-numeric:tabular-nums}
+.logo svg{width:32px;height:39px}
 </style></head><body>
 <canvas id="sky" aria-hidden="true"></canvas><div id="app"></div><dialog id="sheet"></dialog><div id="net" role="status" popover="manual" hidden></div>
 <script>//---------------------------------------------------------------------
@@ -2410,6 +2414,11 @@ const KITES=[['#fff',NAVY,'M50 0L100 50L50 100z'],[NAVY,'#fff','M30 50a20 20 0 1
 const BODY='M50 0L100 50L50 100L0 50z',FIN='M50 90L33 114H67z',SPAR='M50 0V100M0 50Q50 12 100 50';
 const paper=(d,sun)=>{const k=KITES[d%8];return sun?[SUN,NAVY,k[2]]:k};
 const kiteSVG=(d,sun)=>{const k=paper(d,sun);return `<svg class="kt" viewBox="0 0 100 114" aria-hidden="true"><path fill="${k[0]}" d="${FIN}"/><path fill="${k[0]}" d="${BODY}"/><path fill="${k[1]}" d="${k[2]}"/><path d="${SPAR}${BODY}" fill="none" stroke="#101B4D" stroke-opacity=".5" stroke-width="2.5"/></svg>`};
+// the black sheep: the same kite with wool on top and wide-awake eyes. Its side corners are the ears
+const WOOL='M22 30a13 13 0 0 1 8-21a15 15 0 0 1 24-9a14 14 0 0 1 20 12a13 13 0 0 1 3 20a12 12 0 0 1-18 5a12 12 0 0 1-19 1a12 12 0 0 1-18-8z';
+const SHEEP=[[FIN,NAVY],[BODY,NAVY],[WOOL,'#fff'],['M28 53a10 10 0 1 0 20 0a10 10 0 1 0-20 0zM52 53a10 10 0 1 0 20 0a10 10 0 1 0-20 0z','#fff'],['M37 50a4.500 4.500 0 1 0 9 0a4.500 4.500 0 1 0-9 0zM61 50a4.500 4.500 0 1 0 9 0a4.500 4.500 0 1 0-9 0z',NAVY],['M45 76a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0zM51 76a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0z',PALE]];
+const sheepSVG=()=>`<svg class="kt" viewBox="0 -8 100 122" aria-hidden="true">${SHEEP.map(([d,c])=>`<path d="${d}" fill="${c}"/>`).join('')}</svg>`;
+let SP;function drawSheep(g,x,y,size,rot=0){SP=SP||SHEEP.map(([d,c])=>[new Path2D(d),c]);g.save();g.translate(x,y);g.rotate(rot);g.scale(size/100,size/100);g.translate(-50,-50);for(const [p,c] of SP){g.fillStyle=c;g.fill(p)}g.restore()}
 let P2;const paths=()=>P2=P2||{b:new Path2D(BODY),f:new Path2D(FIN),s:new Path2D(SPAR),k:KITES.map(k=>new Path2D(k[2]))};
 function drawKite(g,d,x,y,size,rot=0,sun=0){const p=paths(),k=paper(d,sun);g.save();g.translate(x,y);g.rotate(rot);g.scale(size/100,size/100);g.translate(-50,-50);
   g.fillStyle=k[0];g.fill(p.f);g.fillStyle=k[0];g.fill(p.b);g.fillStyle=k[1];g.fill(p.k[d%8]);g.strokeStyle='rgba(16,27,77,.3)';g.lineWidth=2;g.stroke(p.s);g.restore()}
@@ -2425,7 +2434,7 @@ function skyFrame(now){
   const dy0=lastY-scrollY;lastY=scrollY;if(dy0)for(const k of fly.values())k.y+=dy0;
   $$('.slot[data-kite]').forEach(e=>{const r=e.getBoundingClientRect(),id=e.dataset.kite,x=r.left+r.width/2;let y=r.top+r.height/2;here.add(id);
     let k=fly.get(id);if(!k){k={x:x+(Math.random()-.5)*80,y:H+80,vx:0,vy:0,s:r.width,ph:Math.random()*9};fly.set(id,k)}
-    k.d=+e.dataset.d;k.off=e.dataset.off==='1';k.tail=+e.dataset.tail||0;k.cut=0;k.sun=e.dataset.sun==='1'&&!(e.dataset.climb&&now-climb0<climbMs(+e.dataset.climb));
+    k.d=+e.dataset.d;k.off=e.dataset.off==='1';k.sheep=e.dataset.sheep==='1';k.tail=+e.dataset.tail||0;k.cut=0;k.sun=e.dataset.sun==='1'&&!(e.dataset.climb&&now-climb0<climbMs(+e.dataset.climb));
     const nm=e.parentElement.querySelector('.nm');if(nm){const n=nm.getBoundingClientRect();k.ax=n.left+n.width/2;k.ay=n.top-1}else if(A){k.ax=A.left;k.ay=A.top}else{k.ax=W/2;k.ay=H+30}
     if(e.dataset.climb&&climb0){const pts=+e.dataset.climb,p=Math.min(1,(now-climb0)/climbMs(pts)),q=RM?1:1-Math.pow(1-p,2.2),base=A?A.top-r.height*.6:y;y=base+(y-base)*q;const n=e.parentElement.querySelector('em');if(n){const v=String(Math.round(pts*q));if(n.textContent!==v)n.textContent=v}
       if(!pts)k.flat=1;if(p<1){k.x+=(x-k.x)*Math.min(1,dt*9);k.y+=(y-k.y)*Math.min(1,dt*14);k.vy=0;k.s+=(r.width-k.s)*Math.min(1,dt*8);return}}else k.flat=0;
@@ -2437,7 +2446,7 @@ function skyFrame(now){
     g.globalAlpha=k.off?.35:1;g.strokeStyle='rgba(255,255,255,.65)';g.lineWidth=1.25;g.beginPath();g.moveTo(x,y);
     if(k.cut){g.quadraticCurveTo(x-20,y+k.s,x-46-Math.sin(t*3)*14,y+k.s*1.5)}else{const dy=k.ay-y;g.quadraticCurveTo(x+(k.ax-x)*.2,y+dy*.62,k.ax,k.ay)}g.stroke();
     if(k.tail){let px=x,py=y+k.s*.6;const n=Math.min(k.tail,14);g.lineWidth=2;g.beginPath();g.moveTo(px,py);const at=[];for(let i=1;i<=n;i++){px=x+i*k.s*.1+Math.sin(t*2.2-i*.55)*k.s*.09;py=y+k.s*.6+i*k.s*.115;g.lineTo(px,py);at.push([px,py])}g.stroke();at.forEach(([a,b],i)=>{g.fillStyle=i%2?PALE:'#fff';g.beginPath();g.moveTo(a,b);g.lineTo(a-9,b-5);g.lineTo(a-9,b+5);g.closePath();g.moveTo(a,b);g.lineTo(a+9,b-5);g.lineTo(a+9,b+5);g.fill()})}
-    drawKite(g,k.d,x,y,k.s,rot,k.sun);g.globalAlpha=1}
+    k.sheep?drawSheep(g,x,y,k.s,rot):drawKite(g,k.d,x,y,k.s,rot,k.sun);g.globalAlpha=1}
   for(const b of bits){b.a+=dt;b.vy+=420*dt;b.vx*=1-1.2*dt;b.vy*=1-.8*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.r+=b.vr*dt;g.save();g.translate(b.x,b.y);g.rotate(b.r);g.scale(1,Math.cos(b.a*7+b.r));g.fillStyle=b.c;g.globalAlpha=Math.max(0,1-b.a/2.6);g.fillRect(-b.s/2,-b.s/2,b.s,b.s);g.restore()}bits=bits.filter(b=>b.a<2.6);
   // theme scenes
   $$('canvas[data-scene]').forEach(e=>{const r=e.getBoundingClientRect();if(!r.width||r.bottom<0||r.top>H)return;const w=Math.round(r.width*D),h=Math.round(r.height*D);if(e.width!==w||e.height!==h){e.width=w;e.height=h}if(e.was!==e.dataset.scene){e.was=e.dataset.scene;e.t0=now}
@@ -2500,7 +2509,7 @@ const SCENES={
  'Word Factory':(g,w,h,t)=>{const s=h*.36,y=h*.36,S='WORDFACTORY',gap=s*1.25,n=Math.ceil(w/gap)+2,o=t*46;for(let i=0;i<n;i++){const k=i-Math.floor(o/gap),x=i*gap+mod(o,gap)-gap,l=S[mod(k,11)],on=x+s/2>w/2;box(g,x,y,s,s,s*.16,on?TINT[mod(k,3)]:'#B9C8FF');if(on)word(g,l,x+s/2,y+s/2,s*.62,'#fff')}const p=Math.abs(Math.sin(o/gap*Math.PI));box(g,w/2-s*.75,-4,s*1.5,h*.1+p*h*.2,6,INK);box(g,0,y+s+3,w,h*.08,4,INK);for(let i=0;i<w/30+1;i++){disc(g,i*30+10,y+s+h*.16,9,'#6F86FF');const a=o/9;g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(i*30+10,y+s+h*.16);g.lineTo(i*30+10+Math.cos(a)*7,y+s+h*.16+Math.sin(a)*7);g.stroke()}}
 };
 
-const logo=()=>`<a class="logo" href="/">${kiteSVG(0)}${NAME}</a>`;
+const logo=()=>`<a class="logo" href="/">${sheepSVG()}${NAME}</a>`;
 const ico=p=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const I={menu:ico('<path d="M4 7h16M4 12h16M4 17h16"/>'),x:ico('<path d="M6 6l12 12M18 6L6 18"/>'),say:ico('<path d="M4 5h16v11h-8l-5 4v-4H4z"/>'),dice:ico('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01"/>')};
 /* ---------------- sound */
@@ -2555,7 +2564,7 @@ function home(){
   <div><h2>Good to know</h2>${[['What does it cost?','Party rooms are free, and so is level 1 of every daily quiz. Levels 2 and 3 of the daily quiz need a pass.'],['How many can play?','Up to 8, each on their own phone or laptop. No app and no sign-up.'],['Can we play from different places?','Yes. Send the room link to anyone with internet.'],['My answer was right but got rejected','Ask for a vote after the question. The others secretly decide how rare it was, or if it counts at all.'],['How long is a game?','Ten questions, under eight minutes.']].map(([q,a])=>`<details><summary>${q}</summary><p class="soft">${a}</p></details>`).join('')}</div></section></main>`);
   let i=Math.floor(Math.random()*SHOW.length);
   const next=()=>{const [q,a]=SHOW[i++%SHOW.length],e=$('#air');if(!e)return;const H=e.clientHeight,big=innerWidth>=900,s=big?104:64;const ys=a.map(([w,p])=>38+(1-p/100)*(H-s-50));ys[1]=Math.max(ys[1],ys[0]+s+4);ys[2]=Math.max(ys[2],ys[1]+s+4);
-    e.innerHTML=`<p class="q">${q}</p>`+a.map(([w,p],k)=>{const x=[.3,.15,0][k],y=ys[k];return `${`<i class="slot" data-kite="h${k}" data-d="${[0,4,2][k]}" ${k?'':'data-sun="1"'} style="left:${x*100}%;top:${y}px"></i>`}<div class="tag" style="left:calc(${x*100}% + ${s+12}px);top:${y+s/2-24}px;animation-delay:${.35+(2-k)*.25}s"><b>${w}</b>${p} points</div>`}).join('')+'<i data-anchor style="position:absolute;left:-60px;bottom:0"></i>'};
+    e.innerHTML=`<p class="q">${q}</p>`+a.map(([w,p],k)=>{const x=[.3,.15,0][k],y=ys[k];return `${`<i class="slot" data-kite="h${k}" data-d="${[0,4,2][k]}" ${k?'':'data-sheep="1"'} style="left:${x*100}%;top:${y}px"></i>`}<div class="tag" style="left:calc(${x*100}% + ${s+12}px);top:${y+s/2-24}px;animation-delay:${.35+(2-k)*.25}s"><b>${w}</b>${p} points</div>`}).join('')+'<i data-anchor style="position:absolute;left:-60px;bottom:0"></i>'};
   next();if(!RM)homeT=setInterval(()=>{if(!document.hidden&&scrollY<innerHeight*.5&&!sh().open)next()},7000);
   $('#dgo').onclick=e=>{e.preventDefault();history.pushState(null,'','/daily');scrollTo(0,0);daily()};
   $('#make').onclick=()=>{sheet(`<h2>Start a room</h2><form class="stack">${nameField()}<button class="b go">Create the room</button><p class="msg" role="alert"></p></form>`);bindDice();once(sh().querySelector('form'),async()=>{const j=await post({do:'create',name:myName()},70000);if(j.bad)return j.bad;enter(j)})};
@@ -2575,22 +2584,22 @@ const host=()=>{const h=S.players.find(p=>p.id===S.head);return h?h.name:'The ho
 const themeOf=l=>CAT.levels[l][1],count=t=>CAT.levels.filter(l=>l[1]===t).length,part=l=>l-CAT.levels.findIndex(x=>x[1]===themeOf(l))+1;
 const mixed=l=>l>=N,tname=l=>S&&S.solo?`Level ${S.solo.level+1}`:mixed(l)?`${PACKS[l-N]} mix`:CAT.themes[themeOf(l)][0],lname=l=>tname(l)+(!S.solo&&!mixed(l)&&count(themeOf(l))>1?`, part ${part(l)}`:'');
 const scene=l=>S&&S.solo||mixed(l)?'_':CAT.themes[themeOf(l)][0];
-const tier=p=>p.clash?'Shared, half points':p.pts<20?'Everyone says this':p.pts<43?'Common':p.pts<65?'Uncommon':p.pts<88?'Rare':'One of a kind';
+const tier=p=>p.clash?'Shared, half points':p.pts<20?'Everyone says this':p.pts<43?'Common':p.pts<65?'Uncommon':p.pts<88?'Rare':'Black sheep!';
 const meters=x=>x?`<span class="rs"><span>Rarity <span>${x[0]}/60</span></span><span>Surprise <span>${x[1]}/30</span></span></span>`:'';
 const last=()=>S.q===(S.n||10)-1;
 const link=()=>(LAN||location.origin)+'/'+S.room;
 async function send(text,url){try{if(navigator.share&&matchMedia('(pointer:coarse)').matches)return await navigator.share({text,url})}catch(e){if(e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(text+' '+url);toast('Copied. Paste it to your friends.',2500)}catch(e){prompt('Copy this link',url)}}
-const bar=(left='',mid='')=>`<div id="bar"><span class="g">${left}</span>${mid}${S&&!S.solo&&S.players.length>1&&S.phase!=='count'?`<button class="icon" type="button" data-says aria-label="React">${I.say}</button>`:''}<button class="icon" type="button" data-menu aria-label="Menu">${I.menu}</button></div>`;
+const bar=(left='',mid='')=>`<div id="bar"><span class="g">${left}</span>${mid}${S&&(S.test||S.solo&&S.solo.test)?'<button class="b s" type="button" data-test>Test</button>':''}${S&&!S.solo&&S.players.length>1&&S.phase!=='count'?`<button class="icon" type="button" data-says aria-label="React">${I.say}</button>`:''}<button class="icon" type="button" data-menu aria-label="Menu">${I.menu}</button></div>`;
 const flyer=(p,small='',extra='')=>`<div class="fly ${p.on?'':'off'}" data-p="${p.id}">${slot(p.id,p.color,p.on?'':'data-off="1"')}<span class="nm">${esc(p.name)}</span><small>${small}</small>${extra}</div>`;
 function draw(){
   const names=S.players.map(p=>p.id+p.on).join(),k=[S.phase,S.level,S.q,names,S.head,S.phase==='ask'?me().done:'',S.phase==='reveal'?JSON.stringify([S.players.map(p=>[p.tries,p.pts]),S.vote,S.verdict]):'',S.phase==='lobby'||S.phase==='end'?S.pick:''].join('~');
   if(k!==key){
     const same=key.split('~').slice(0,3).join()===k.split('~').slice(0,3).join(),old=$('#w'),keep=same&&S.phase==='ask'&&old?old.value:'',at=old&&document.activeElement===old;key=k;const y=scrollY;
-    if(!same&&['picker','says','menu'].includes(sh().dataset.kind))shut();
+    if(!same&&['picker','says','menu','test'].includes(sh().dataset.kind))shut();
     ({lobby,count:cdown,ask,reveal,end,final:end})[S.phase]();
     if(keep&&$('#w'))$('#w').value=keep;if(same&&!at&&$('#w'))$('#w').blur();scrollTo(0,same?y:0);
-    $$('[data-menu]').forEach(b=>b.onclick=menu);$$('[data-says]').forEach(b=>b.onclick=says)}
+    $$('[data-menu]').forEach(b=>b.onclick=menu);$$('[data-says]').forEach(b=>b.onclick=says);$$('[data-test]').forEach(b=>b.onclick=testSheet)}
   if(S.phase==='reveal'&&$('#rdy')&&me().ready){$('#rdy').disabled=true;$('#rdy').firstChild.textContent='Waiting for the others '}
   hold();live()}
 const heard={};
@@ -2651,21 +2660,21 @@ function reveal(){const r=rank('pts'),best=r[0].pts,id=S.room+S.level+'.'+S.q,in
     if(best>=65&&!r[0].clash)setTimeout(()=>{const e=S&&S.phase==='reveal'&&$('.up .slot')?.getBoundingClientRect();if(e)burst(e.left+e.width/2,e.top+e.height/2,best>=88?36:14,['#fff',PALE,NAVY])},climbMs(best))}
   const win=p=>best&&p.pts===best&&!p.clash,pos=rank('score').findIndex(p=>p.score===me().score)+1;
   page('reveal',`${bar(`${S.q+1} of ${S.n||10}`)}<h2 style="font-size:24px;margin-top:8px">${esc(S.prompt)}</h2>
-  <div id="peak" class="${intro?'intro':''} ${r.length>5?'many':''}">${r.map(p=>`<div class="up ${win(p)?'top':''}" data-p="${p.id}" data-pts="${p.pts}" style="--d:${climbMs(p.pts)-120}ms">${slot(p.id,p.color,`data-climb="${p.pts}" ${win(p)?'data-sun="1"':''}`)}<div class="tx">${p.answer?`<strong>${esc(p.answer)}</strong>`:'<strong>No answer</strong>'}<div class="who">${S.solo?'':esc(p.name)+(p.answer?', ':'')}${p.answer?(S.solo?tier(p):tier(p).replace(/^./,c=>c.toLowerCase())):''}</div>${p.answer?meters(p.parts):''}</div><em>${intro?0:p.pts}</em></div>`).join('')}<i data-anchor style="position:absolute;left:30px;bottom:-14px"></i></div>
+  <div id="peak" class="${intro?'intro':''} ${r.length>5?'many':''}">${r.map(p=>`<div class="up ${win(p)?'top':''}" data-p="${p.id}" data-pts="${p.pts}" style="--d:${climbMs(p.pts)-120}ms">${slot(p.id,p.color,`data-climb="${p.pts}" ${win(p)?'data-sun="1"':''}`)}<div class="tx">${p.answer?`<strong>${esc(p.answer)}</strong>`:'<strong>No answer</strong>'}<div class="who">${S.solo?'':esc(p.name)+(p.answer?', ':'')}${p.answer?(S.solo?tier(p):tier(p).replace(/^./,c=>c.toLowerCase()).replace('!','')):''}</div>${p.answer?meters(p.parts):''}</div><em>${intro?0:p.pts}</em></div>`).join('')}<i data-anchor style="position:absolute;left:30px;bottom:-14px"></i></div>
   <div class="ground say">${plea()}${S.tips.length?`<p class="tip"><span class="soft">You could have said</span> <b>${S.tips.map(t=>esc(t.word)).join(', ')}</b></p>`:''}${S.solo?`<p class="tip soft">${me().score} points so far</p>`:S.players.length>1?`<p class="tip soft">You’re ${pos}${['th','st','nd','rd'][pos]||'th'} of ${S.players.length} with ${me().score} points</p>`:''}
-  </div>${S.vote?'':`<div class="foot ground"><button id="rdy" class="b go">${last()?(S.solo?'See your score':'See who won'):'Next question'} <span id="rs2"></span></button></div>`}${S.vote?ballot():''}`);
+  </div>${S.vote?'':`<div class="foot ground">${S.test||S.solo&&S.solo.test?'<button id="again1" class="b" type="button" style="margin-bottom:10px">Try this question again</button>':''}<button id="rdy" class="b go">${last()?(S.solo?'See your score':'See who won'):'Next question'} <span id="rs2"></span></button></div>`}${S.vote?ballot():''}`);
   place();
   $$('[data-c]').forEach(b=>b.onclick=()=>{b.disabled=true;call({do:'plead',q:S.q,word:b.dataset.c})});
   if(S.vote){const v=S.vote.id+S.vote.word+S.q;if(voteAt!==v){voteAt=v;beep(520,.14,.07,780);if(navigator.vibrate&&S.vote.id!==S.me)try{navigator.vibrate(60)}catch(e){}}}
   $$('[data-v]').forEach(b=>b.onclick=()=>{$$('[data-v]').forEach(x=>x.disabled=true);call({do:'vote',q:S.q,word:S.vote.word,pick:+b.dataset.v})});
-  if($('#rdy'))$('#rdy').onclick=()=>call({do:'ready',q:S.q})}
+  if($('#rdy'))$('#rdy').onclick=()=>call({do:'ready',q:S.q});if($('#again1'))$('#again1').onclick=retry}
 /* the end: every other string is cut, the winner flies alone */
 let partied='';
 function end(){const k=S.phase==='final'?'total':'score',r=rank(k),top=r[0][k],w=r.filter(p=>top&&p[k]===top),b=boss(),id=S.room+S.level+S.players.map(p=>p.total).join(),many=S.players.some(p=>p.total!==p.score);
   if(partied!==id){partied=id;if(S.level<N)mem.set('done3',JSON.stringify([...new Set([...done(),S.level])]));mine=null;if(top){cheer();setTimeout(()=>{const e=$('.champ .slot')?.getBoundingClientRect();if(e)burst(e.left+e.width/2,e.top+e.height/2,60,['#fff',PALE,NAVY])},900)}}
   if(b&&mine==null&&S.phase==='end'){const d=had(),ls=CAT.levels.map((x,i)=>i),t=S.level<N?themeOf(S.level):-1;mine=ls.find(i=>themeOf(i)===t&&!d.has(i))??ls.find(i=>!d.has(i))??0;if(mine!==S.pick)call({do:'pick',level:mine})}
-  const head=!top?'Nobody scored':S.players.length===1?`${top} points`:w.length>1?`${w.map(p=>p.name).join(' and ')} tie`:`${w[0].name} wins!`;
-  page('end',`${bar(esc(tname(S.level)))}<div class="champ"><div class="slots ${w.length>1?'many':''}">${w.slice(0,4).map(p=>slot(p.id,p.color,'data-sun="1"')).join('')}</div><h2>${esc(head)}</h2></div>
+  const head=!top?'Nobody scored':S.players.length===1?`${top} points`:w.length>1?`${w.map(p=>p.name).join(' and ')} tie`:`${w[0].name} is the black sheep!`;
+  page('end',`${bar(esc(tname(S.level)))}<div class="champ"><div class="slots ${w.length>1?'many':''}">${w.slice(0,4).map(p=>slot(p.id,p.color,'data-sheep="1"')).join('')}</div><h2>${esc(head)}</h2></div>
   <div class="ground say"><ol class="rank">${r.map(p=>`<li>${kiteSVG(p.color,w.includes(p))}<span class="g">${esc(p.name)}${many&&k==='score'?`<small>${p.total} in total, ${p.wins} won</small>`:''}</span><b>${p[k]}</b></li>`).join('')}</ol>
   ${S.log?`<details class="all"><summary>See every answer</summary>${S.log.map((l,i)=>`<div class="rec"><b>${i+1}. ${esc(l.q)}</b>${S.players.map(p=>{const a=l.a[p.id];return `${esc(p.name)}: ${a&&a[0]?esc(a[0])+', '+a[1]:'no answer'}`}).join('<br>')}</div>`).join('')}</details>`:''}
   <div class="stack">${b&&S.phase==='final'?'<button class="b go" id="again">New game</button>':b?`<p class="soft">Next up</p>${topic()}<button class="b go" id="go">Play the next one</button>`:`<p class="soft" style="text-align:center;padding:8px 0">${esc(host())} picks the next one</p>`}<button class="b" id="brag">Share the result</button></div></div>`);
@@ -2682,7 +2691,7 @@ let rw=innerWidth;addEventListener('resize',()=>{if($('#peak')){$('#peak').style
 
 /* ---------------- the daily quiz: one player, same questions for everyone, new at midnight in India */
 let D=null,dTimer=null,payT=null;
-const dGet=k=>{try{return JSON.parse(mem.get(k)||'null')}catch(e){return null}},dayLog=d=>dGet('d'+d)||{},pass=()=>mem.get('pass')||'';
+const dGet=k=>{try{return JSON.parse(mem.get(k)||'null')}catch(e){return null}},dkey=d=>(D&&D.test?'x':'d')+d,dayLog=d=>dGet(dkey(d))||{},pass=()=>mem.get('pass')||'';
 const dayDone=(d,l=0)=>(dayLog(d)[l]||[]).length>=(D?D.per:5);
 const dayNow=()=>Math.floor((Date.now()+198e5)/864e5)-20817;
 const streak=()=>{const t=D?D.day:dayNow();let d=dayDone(t)?t:t-1,n=0;while(d>0&&dayDone(d)){n++;d--}return n};
@@ -2695,7 +2704,7 @@ function unpack(){const m=location.hash.match(/^#m=([\w-]+)$/);if(!m)return;hist
   toast('Your streak'+(o.p?' and pass are':' is')+' on this phone now.',3500)}catch(e){toast('That link didn’t work. Make a new one.',3500)}}
 function dFrame(html){clearInterval(dTimer);clearInterval(payT);S=null;shut();page('daily',`<div id="bar">${logo()}</div>${html}`);scrollTo(0,0)}
 const myKite=()=>slot('me',0,`data-tail="${streak()}"`);
-async function daily(){room=token=null;dFrame('<div class="start"><p>Getting today’s quiz…</p></div>');
+async function daily(){if(D&&D.test)return admin();room=token=null;dFrame('<div class="start"><p>Getting today’s quiz…</p></div>');
   try{D=await post({do:'day',pass:pass()},70000)}catch(e){dFrame('<div class="start"><h3>That didn’t load. Check your internet.</h3><button class="b" id="again" style="margin-top:16px">Try again</button></div>');$('#again').onclick=daily;return}
   D.at=performance.now();if(pass()&&!D.until&&D.open)mem.set('pass',null);
   const log=dayLog(D.day),lv=[...Array(D.levels).keys()],next=lv.find(l=>!dayDone(D.day,l)),n=streak();
@@ -2708,24 +2717,24 @@ async function daily(){room=token=null;dFrame('<div class="start"><p>Getting tod
 function movePage(){const u=packUp();sheet(`<h2>Take it with you</h2><p>Open this on your other phone. Your streak${D.until?' and pass come':' comes'} with it.</p>${qr(u,'L')}<button class="b go" id="mc">Copy the link</button><p class="soft" style="margin-top:12px">Keep it to yourself. Anyone with this link gets your pass too.</p>`);
   $('#mc').onclick=async()=>{try{await navigator.clipboard.writeText(u);toast('Copied.',2000)}catch(e){prompt('Copy this link',u)}}}
 let starting=false;
-async function dPlay(l){if(starting)return;starting=true;let j;try{j=await post({do:'quiz',day:D.day,level:l,pass:pass()},70000)}catch(e){return toast('That didn’t load. Try again.',2500)}finally{starting=false}
+async function dPlay(l){if(starting)return;starting=true;let j;try{j=await post({do:'quiz',day:D.day,level:l,pass:pass(),key:D.test},70000)}catch(e){return toast('That didn’t load. Try again.',2500)}finally{starting=false}
   if(j.old)return daily();if(j.lock)return payPage();clearInterval(dTimer);
   const a=dayLog(D.day)[l]||[],name=mem.get('name')||'You';lastTop='';
-  S={solo:{level:l,qs:j.qs,busy:false},room:'d'+D.day+'.'+l,phase:'count',level:N,q:a.length,n:j.qs.length,secs:D.secs,left:0,me:'me',head:'me',paused:false,pick:0,played:[],tips:[],vote:null,verdict:null,players:[{id:'me',name,color:0,score:sumPts(a),total:0,wins:0,on:true,done:false,ready:false,answer:null,pts:0,clash:false,tries:[]}]};
+  S={solo:{level:l,qs:j.qs,busy:false,test:D.test},room:'d'+D.day+'.'+l,phase:'count',level:N,q:a.length,n:j.qs.length,secs:D.secs,left:0,me:'me',head:'me',paused:false,pick:0,played:[],tips:[],vote:null,verdict:null,players:[{id:'me',name,color:0,score:sumPts(a),total:0,wins:0,on:true,done:false,ready:false,answer:null,pts:0,clash:false,tries:[]}]};
   key='';soloGo('count',3.2)}
 function soloGo(phase,secs){S.phase=phase;[S.prompt,S.hint]=S.solo.qs[S.q];S.left=secs;endAt=performance.now()+secs*1000;draw()}
-function soloTick(){if(S.solo.busy||performance.now()<endAt)return;if(S.phase==='count')return soloGo('ask',S.secs);
-  if(S.phase==='ask'&&!S.players[0].done){const s=S;S.solo.busy=true;post({do:'quizans',day:D.day,level:S.solo.level,q:S.q,skip:1,pass:pass()}).catch(()=>({})).then(j=>{if(S!==s)return;S.solo.busy=false;soloDone(null,0,j.tips||[])})}}
-function soloDone(name,pts,tips,parts){const m=S.players[0],g=dayLog(D.day),l=S.solo.level;m.done=!!name;m.answer=name;m.pts=pts;m.parts=parts;m.score+=pts;S.tips=tips;(g[l]=g[l]||[])[S.q]=[name,pts,parts];mem.set('d'+D.day,JSON.stringify(g));S.phase='reveal';S.left=0;endAt=0;draw()}
+function soloTick(){if(S.solo.test&&S.phase==='ask'&&!S.solo.run){endAt=performance.now()+S.secs*1000;return}if(S.solo.busy||performance.now()<endAt)return;if(S.phase==='count')return soloGo('ask',S.secs);
+  if(S.phase==='ask'&&!S.players[0].done){const s=S;S.solo.busy=true;post({do:'quizans',day:D.day,level:S.solo.level,q:S.q,skip:1,pass:pass(),key:D.test}).catch(()=>({})).then(j=>{if(S!==s)return;S.solo.busy=false;soloDone(null,0,j.tips||[])})}}
+function soloDone(name,pts,tips,parts){const m=S.players[0],g=dayLog(D.day),l=S.solo.level;m.done=!!name;m.answer=name;m.pts=pts;m.parts=parts;m.score+=pts;S.tips=tips;(g[l]=g[l]||[])[S.q]=[name,pts,parts];mem.set(dkey(D.day),JSON.stringify(g));S.phase='reveal';S.left=0;endAt=0;draw()}
 async function soloCall(d){const s=S,m=s.players[0];
-  if(d.do==='answer'&&s.phase==='ask'&&!m.done&&!s.solo.busy){s.solo.busy=true;let j;try{j=await post({do:'quizans',day:D.day,level:s.solo.level,q:s.q,word:d.word,pass:pass()})}catch(e){s.solo.busy=false;return null}
+  if(d.do==='answer'&&s.phase==='ask'&&!m.done&&!s.solo.busy){s.solo.busy=true;let j;try{j=await post({do:'quizans',day:D.day,level:s.solo.level,q:s.q,word:d.word,pass:pass(),key:D.test})}catch(e){s.solo.busy=false;return null}
     s.solo.busy=false;if(S!==s)return {};if(j.old){toast('A new day has started.',2500);daily();return {}}if(j.lock){payPage();return {}}if(j.bad)return j;soloDone(j.name,j.pts,j.tips,j.parts);return {}}
   if(d.do==='ready'&&s.phase==='reveal'){if(s.q+1>=s.n){dEnd(s.solo.level,true);return {}}s.q++;Object.assign(m,{done:false,answer:null,pts:0,parts:null});soloGo('ask',s.secs)}
   return {}}
 function dEnd(l,fresh){const a=dayLog(D.day)[l]||[],pts=sumPts(a),n=streak(),more=l+1<D.levels&&!dayDone(D.day,l+1),can=more&&(D.until||D.open),best=Math.max(...a.map(x=>x[1]));
   dFrame(`<div class="today"><div class="g"><p style="font-weight:700">Level ${l+1}</p><div class="score">${pts}</div><p>out of ${D.per*100}. ${n} day streak.</p></div>${myKite()}</div><i data-anchor style="position:absolute;right:-30px;top:340px"></i>
-  <div class="ground say"><ol class="rank">${a.map((x,i)=>`<li><span class="g">${x[0]?esc(x[0]):'No answer'}<small>Question ${i+1}${x[0]?', '+tier({pts:x[1]}).toLowerCase():''}</small>${x[0]?meters(x[2]):''}</span><b>${x[1]}</b></li>`).join('')}</ol>
-  <div class="stack"><button class="b go" id="ds">Share my score</button>${can?`<button class="b" id="dn">${D.until?`Play level ${l+2}`:`Unlock level ${l+2}`}</button>`:''}<button class="b" id="db">Back to today</button></div></div>`);
+  <div class="ground say"><ol class="rank">${a.map((x,i)=>`<li><span class="g">${x[0]?esc(x[0]):'No answer'}<small>Question ${i+1}${x[0]?', '+tier({pts:x[1]}).toLowerCase().replace('!',''):''}</small>${x[0]?meters(x[2]):''}</span><b>${x[1]}</b></li>`).join('')}</ol>
+  <div class="stack"><button class="b go" id="ds">Share my score</button>${can?`<button class="b" id="dn">${D.until?`Play level ${l+2}`:`Unlock level ${l+2}`}</button>`:''}<button class="b" id="db">${D.test?'Back to admin':'Back to today'}</button></div></div>`);
   if(fresh&&pts){cheer();setTimeout(()=>burst(innerWidth*.8,170,50,['#fff',PALE,NAVY]),700)}
   if($('#dn'))$('#dn').onclick=()=>D.until?dPlay(l+1):payPage();$('#db').onclick=daily;
   $('#ds').onclick=()=>send(`${NAME}, ${dName({day:'numeric',month:'short'})}, level ${l+1}: ${pts}/${D.per*100}\n${a.map(x=>'⬜🟦🟦🟦🟨'.match(/./gu)[t4(x[1])]).join('')}\n`,location.origin+'/daily')}
@@ -2750,12 +2759,66 @@ function owner(){let k='';page('own',`<div id="bar">${logo()}</div><div class="p
     $$('[data-a]').forEach(b=>b.onclick=()=>go({code:b.dataset.a}));$$('[data-x]').forEach(b=>b.onclick=()=>go({code:b.dataset.x,drop:1}));$('#oa').onsubmit=e=>{e.preventDefault();go({code:$('#oc').value})}};
   $('#of').onsubmit=e=>{e.preventDefault();k=$('#ok').value;go()};setInterval(()=>k&&!document.hidden&&go(),15000)}
 
+/* ---------------- the admin page: for testing alone. The server refuses all of it without the owner key */
+let A=null,pickT={level:0,q:0,day:0,dl:0};
+const akey=()=>mem.get('admin')||'',ask1=(op,d={})=>post({do:'admin',op,key:akey(),...d},70000);
+const oops=()=>toast('That didn’t go through. Try again.',2500);
+const opt=(v,t,on)=>`<option value="${v}" ${on?'selected':''}>${esc(t)}</option>`;
+const lvName=(l)=>{const t=CAT.levels[l][1];return CAT.themes[t][0]+(count(t)>1?', part '+part(l):'')};
+async function admin(){D=null;S=null;room=token=null;clearTimeout(timer);clearInterval(dTimer);shut();if(location.pathname!=='/admin')history.pushState(null,'','/admin');
+  const h=location.hash.match(/^#k=([\w-]+)$/);if(h){mem.set('admin',h[1]);history.replaceState(null,'','/admin')}
+  const gate=t=>{page('own',`<div id="bar">${logo()}</div><div class="pay"><h2>Admin</h2><form class="stack"><input id="ak" type="password" placeholder="Owner key" aria-label="Owner key" autocomplete="current-password"><button class="b go">Open</button><p class="msg" role="alert">${esc(t||'')}</p></form></div>`);once($('form'),async()=>{mem.set('admin',$('#ak').value.trim());const j=await ask1('info');if(j.bad){mem.set('admin',null);return j.bad}A=j;adminHome()})};
+  if(!akey())return gate();
+  let j;try{j=await ask1('info')}catch(e){return gate('That didn’t load. Try again.')}if(j.bad){mem.set('admin',null);return gate(j.bad)}A=j;adminHome()}
+function adminHome(){const P=pickT;if(!P.day)P.day=Math.max(A.day,A.fresh||0);const last=Math.max(A.day+14,(A.fresh||0)+(A.days||0)-1);
+  const date=d=>new Date(Date.UTC(2026,11,30+d)).toLocaleDateString('en-GB',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'});
+  page('own admin',`<div id="bar">${logo()}<span class="g"></span><button class="b s" id="out">Lock</button></div><h2 style="margin:18px 0 0">Admin</h2><p class="soft" style="margin-top:4px">Only you can open this. Nothing here touches real players.</p>
+  <div class="pay"><h3>Party game</h3><div><label for="al">Topic</label><select id="al">${PACKS.map(p=>`<optgroup label="${esc(p)}">${CAT.levels.map((x,l)=>CAT.themes[x[1]][1]===p?opt(l,lvName(l),l===P.level):'').join('')}</optgroup>`).join('')}</select></div>
+  <div><label for="aq">Question</label><select id="aq"></select></div>
+  <button class="b go" data-to="ask">Try this question</button><button class="b" id="aa">See its answers and their rarity</button><p class="soft">Or open another screen</p><div class="two">${[['lobby','The room'],['count','The countdown'],['end','The winner']].map(([k,t])=>`<button class="b" data-to="${k}">${t}</button>`).join('')}</div></div>
+  <div class="pay"><h3>Daily quiz</h3><div><label for="ad">Day</label><select id="ad">${Array.from({length:last},(_,i)=>i+1).map(d=>opt(d,`Day ${d}, ${date(d)}${d===A.day?' (today)':''}${A.fresh&&d>=A.fresh?', harder questions':''}`,d===P.day)).join('')}</select></div>
+  <div><label for="adl">Level</label><select id="adl">${[0,1,2].map(l=>opt(l,'Level '+(l+1),l===P.dl)).join('')}</select></div><div class="two"><button class="b go" id="dp">Play it</button><button class="b" id="dq">Its questions</button></div><p class="soft">Test runs don’t count towards your streak.</p></div>
+  <div class="pay"><h3>Other screens</h3><div class="two"><button class="b" id="s1">Front page</button><button class="b" id="s2">Today’s quiz</button><button class="b" id="s3">A friend’s invite</button><button class="b" id="s4">Buying a pass</button><button class="b" id="s5">A long streak</button><button class="b" id="s6">Payments</button><button class="b" id="s7">Unlock levels 2 and 3 here</button><button class="b" id="s8">Clear this device</button></div><p class="soft">Clearing removes the name, streak and pass saved on this device.</p></div>
+  <div class="pay"><h3>Open this on your phone</h3>${LAN||/^https/.test(location.origin)?`${qr((LAN||location.origin)+'/admin#k='+encodeURIComponent(akey()))}<p class="soft">${LAN?'Same Wi-Fi as this computer. ':''}Don’t share this code, it opens the admin page.</p>`:'<p class="soft">You’re on the phone already, or this address can’t be shared.</p>'}</div>`);
+  const qs=()=>{$('#aq').innerHTML=A.qs[P.level].map((t,i)=>opt(i,`${i+1}. ${t}`,i===P.q)).join('')};qs();
+  $('#al').onchange=e=>{P.level=+e.target.value;P.q=0;qs()};$('#aq').onchange=e=>P.q=+e.target.value;$('#ad').onchange=e=>P.day=+e.target.value;$('#adl').onchange=e=>P.dl=+e.target.value;
+  $('#out').onclick=()=>{mem.set('admin',null);location.href='/'};
+  $$('[data-to]').forEach(b=>b.onclick=async()=>{try{const j=await ask1('room',{to:b.dataset.to,level:P.level,q:P.q,name:mem.get('name')||'Me'});if(j.bad)toast(j.bad,3500);if(j.room&&!(j.bad&&j.phase==='lobby')){lastTop='';partied='';enter(j)}}catch(e){oops()}});
+  $('#aa').onclick=()=>answers(P.level,P.q);
+  $('#dp').onclick=testDaily;$('#dq').onclick=async()=>{let j;try{j=await ask1('day',{day:P.day})}catch(e){return oops()}if(j.bad)return toast(j.bad,2500);
+    const d=sheet(`<h2>Day ${P.day}</h2>${j.qs.map((l,i)=>`<p class="pack">Level ${i+1}</p>${l.map(([a,b,t],k)=>`<button type="button" class="qrow" data-r='${esc(JSON.stringify([a,b]))}'>${k+1}. ${esc(t)}</button>`).join('')}`).join('')}`);d.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>answers(...JSON.parse(b.dataset.r)))};
+  const go=u=>location.href=u;$('#s1').onclick=()=>go('/');$('#s2').onclick=()=>go('/daily');$('#s6').onclick=()=>go('/owner');
+  $('#s3').onclick=()=>{room='TEST';joinPage({names:['Riya','Kabir','Zoya']});room=null;$('form').onsubmit=e=>{e.preventDefault();admin()}};
+  $('#s4').onclick=async()=>{try{D=await post({do:'day'});await payPage();if($('#db'))$('#db').onclick=admin}catch(e){oops()}};
+  $('#s5').onclick=()=>{page('daily',`<div id="bar">${logo()}</div><div class="today"><div class="g"><h1 style="font-size:46px">Today’s quiz</h1><p style="margin-top:10px">12 day streak. Every day adds a bow to your kite’s tail.</p></div>${slot('me',0,'data-tail="12"')}</div><i data-anchor style="position:absolute;right:-30px;top:330px"></i><div class="ground say"><button class="b go" id="bk">Back to admin</button></div>`);$('#bk').onclick=admin};
+  $('#s7').onclick=async()=>{try{const j=await ask1('pass');if(j.ok){mem.set('pass',j.ok);toast('Levels 2 and 3 are open on this device.',3000)}else toast(j.bad,3000)}catch(e){oops()}};
+  $('#s8').onclick=()=>sure('Clear this device?','Your name, streak and pass on this device are removed. You stay in the admin page.','Clear it',()=>{const k=akey();try{Object.keys(localStorage).filter(x=>x.startsWith('hatke-')).forEach(x=>localStorage.removeItem(x))}catch(e){}mem.set('admin',k);toast('Cleared.',2000)})}
+async function testDaily(){let j;try{j=await post({do:'day',pass:pass()},70000)}catch(e){return oops()}D=j;D.test=akey();D.day=pickT.day;D.date=new Date(Date.UTC(2026,11,30+D.day)).toISOString().slice(0,10);D.at=performance.now();mem.set(dkey(D.day),null);dPlay(pickT.dl)}
+/* every accepted answer to a question, and a box to try one */
+async function answers(level,q,use){let j;try{j=await ask1('answers',{level,q})}catch(e){return oops()}if(j.bad)return toast(j.bad,2500);
+  const d=sheet(`<h2>${esc(j.text)}</h2><p class="soft">${j.hint?esc(j.hint)+'. ':''}${j.count} answers${j.full?', a complete list, so no voting':''}.${j.count>j.list.length?` Showing ${j.list.length} of them.`:''}</p><form class="row" style="margin:12px 0 4px"><input id="tw" placeholder="Try an answer" aria-label="Try an answer" autocomplete="off" spellcheck="false"><button class="b go s" style="min-height:60px">Check</button></form><p class="msg" role="status"></p>
+  <ul class="al">${j.list.map(([n,p,a,b],i)=>`<li>${use?`<button type="button" data-u="${i}">${esc(n)}</button>`:`<span>${esc(n)}</span>`}<small>${a}/60 and ${b}/30</small><b>${p}</b></li>`).join('')}</ul>`);d.dataset.kind='test';
+  if(use)d.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{shut();use(j.list[+b.dataset.u][0])});
+  d.querySelector('form').onsubmit=async e=>{e.preventDefault();const w=$('#tw').value.trim();if(!w)return;try{const r=await ask1('answers',{level,q,word:w});d.querySelector('.msg').textContent=r.hit?`Yes, as “${r.hit[0]}”: ${r.hit[1]} points, rarity ${r.hit[2]}/60, surprise ${r.hit[3]}/30`:'Not on the list.'+(r.near&&r.near.length?` Players would see “Did you mean ${r.near.join(' or ')}”.`:'')}catch(x){oops()}}}
+/* the Test button inside a game */
+async function jump(d){try{const j=await ask1('jump',{room,token,...d});if(j.bad)toast(j.bad,3500);if(j.phase){if(d.to!=='freeze')lastTop=partied='';shown=++seq;key='';S=j;endAt=performance.now()+(j.left||0)*1000;draw()}}catch(e){oops()}}
+const fillIn=w=>{const i=$('#w');if(i){i.value=w;i.focus()}else toast('Open the question first, then pick an answer.',2500)};
+async function testSheet(){const s=S;if(s.solo){const d=sheet(`<h2>Test controls</h2><div class="stack">${s.phase==='ask'?'<button class="b go" id="t1">See the answers</button>':''}<button class="b" id="t2">${s.solo.run?'Stop the clock':'Start the clock'}</button><button class="b" id="t3">Back to admin</button></div>`);d.dataset.kind='test';
+    if($('#t1'))$('#t1').onclick=async()=>{try{const j=await ask1('day',{day:D.day}),r=j.qs[s.solo.level][s.q];answers(r[0],r[1],fillIn)}catch(e){oops()}};$('#t2').onclick=()=>{shut();s.solo.run=!s.solo.run;toast(s.solo.run?'The clock is running.':'The clock is stopped. Take your time.',2500)};$('#t3').onclick=()=>{shut();admin()};return}
+  const at=Math.max(0,s.q),d=sheet(`<h2>Test controls</h2><div class="stack">${s.phase==='ask'?'<button class="b go" id="t1">See the answers</button>':'<button class="b go" data-j="0">Try this question again</button>'}<div class="two"><button class="b" data-j="-1">Previous question</button><button class="b" data-j="1">Next question</button><button class="b" data-g="lobby">The room</button><button class="b" data-g="end">The winner</button></div><button class="b" id="t5">${s.test.freeze?'Start the clock':'Stop the clock'}</button><button class="b" id="t3">Back to admin</button></div>`);d.dataset.kind='test';
+  $$('#sheet [data-g]').forEach(b=>b.onclick=()=>{shut();jump({to:b.dataset.g,level:s.level,q:at})});$$('#sheet [data-j]').forEach(b=>b.onclick=()=>{shut();jump({to:'ask',level:s.level,q:Math.max(0,Math.min(9,at+ +b.dataset.j))})});
+  $('#t5').onclick=()=>{shut();jump({to:'freeze'});toast(s.test.freeze?'The clock is running.':'The clock is stopped. Take your time.',2500)};
+  if($('#t1'))$('#t1').onclick=()=>{const i=A&&A.qs.findIndex(l=>l.includes(s.prompt));if(!A||i<0)return ask1('info').then(j=>{A=j;const i=A.qs.findIndex(l=>l.includes(s.prompt));answers(i,A.qs[i].indexOf(s.prompt),fillIn)}).catch(oops);answers(i,A.qs[i].indexOf(s.prompt),fillIn)};
+  $('#t3').onclick=()=>{const d={room,token,do:'leave'};mem.set('t-'+room,null);shut();admin();post(d).catch(()=>{})}}
+function retry(){if(!S.solo)return jump({to:'ask',level:S.level,q:S.q});const m=S.players[0],g=dayLog(D.day),l=S.solo.level;m.score-=m.pts;g[l]=(g[l]||[]).slice(0,S.q);mem.set(dkey(D.day),JSON.stringify(g));Object.assign(m,{done:false,answer:null,pts:0,parts:null});lastTop='';soloGo('ask',S.secs)}
+
 requestAnimationFrame(skyFrame);
 const code=location.pathname.slice(1).toUpperCase();
 if(/^[A-Z]{4}$/.test(code)){room=code;token=mem.get('t-'+code);(async()=>{page('join',`<div id="bar">${logo()}</div>`);
   for(;;){try{const j=await post({room,token},70000);if(j.gone)return leaveTo('That room has closed. Start a new one?');if(j.out){token=null;return joinPage(j)}S=j;endAt=performance.now()+(j.left||0)*1000;shown=++seq;draw();return loop()}catch(e){toast('Connecting…');await new Promise(r=>setTimeout(r,1500));toast('')}}})()}
 else if(code==='DAILY'){unpack();daily()}
 else if(code==='OWNER')owner();
+else if(code==='ADMIN')admin();
 else home();
 $('#sheet').addEventListener('cancel',e=>{if(sh().dataset.lock)e.preventDefault()});$('#sheet').addEventListener('close',()=>{sh().dataset.kind=''});$('#sheet').addEventListener('click',e=>{if(e.target===sh()&&!sh().dataset.lock)shut()});
 </script></body></html>

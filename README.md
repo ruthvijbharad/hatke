@@ -8,7 +8,7 @@ Prints a public link that works while the window stays open.
 
 ## Test it on your own
     python3 hatke.py --test
-Opens a private admin page: any topic, question, daily quiz day or screen, with made-up players who answer and vote. It also shows a code to open it on a phone on the same Wi-Fi.
+Opens a private admin page: any topic, question, daily quiz day or screen, as many times as you like. It also shows a code to open it on a phone on the same Wi-Fi.
 Online, the same page is at `/admin` and asks for your `OWNER_KEY`.
 
 ## Put it online for good (free, about 10 minutes)
