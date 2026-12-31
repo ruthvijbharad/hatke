@@ -13,7 +13,7 @@ Online, the same page is at `/admin` and asks for your `OWNER_KEY`.
 
 ## Put it online for good (free, about 10 minutes)
 1. Make a free account on github.com. Click **New repository**, name it `hatke`, click **Create**.
-2. Click **uploading an existing file**. Drag in `hatke.py`, `movies.json`, `page.html`, `icon.svg`, `icon.png`, `card.png`, `render.yaml`, `requirements.txt` and `README.md`. Click **Commit changes**.
+2. Click **uploading an existing file**. Drag in `hatke.py`, `movies.json`, `daily.json`, `page.html`, `icon.svg`, `icon.png`, `card.png`, `render.yaml`, `requirements.txt` and `README.md`. Click **Commit changes**.
 3. Make a free account on render.com, using **Sign in with GitHub**.
 4. Click **New**, then **Blueprint**, and pick the `hatke` repository.
 5. It asks for `AI_KEY`. Paste your Groq key (or a Jev key). To play without the AI check, type `none`.
@@ -27,6 +27,7 @@ Never put the key inside the code or on GitHub.
 
 ## The daily quiz and UPI passes
 The daily quiz is at `/daily`. Level 1 is free every day. Levels 2 and 3 need a pass.
+Its questions are in `daily.json`: 15 days, three levels a day, harder level by level. After that they come round again in a new mix.
 Payments stay closed until you add these under **Environment** on your Render Web Service:
 
 | Name | What to put |
