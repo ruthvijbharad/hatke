@@ -258,6 +258,8 @@ a:not(.b):not(.logo){color:inherit;font-weight:650}.daily .act{position:static;m
 .vt .b,#pit .vt .b{background:var(--pon);color:var(--pop);justify-content:center;min-height:56px;padding:0 4px;font-size:clamp(15px,4.4vw,19px);animation:none}.vt [data-v="0"],#pit .vt [data-v="0"]{background:none;color:var(--pon);box-shadow:inset 0 0 0 2px var(--pon)!important}.vt .b:disabled{opacity:.45}@media(hover:hover){#pit .vt .b:not(:disabled):hover{background:#fff;color:#000}}
 .plea{margin:0 0 24px}.vd{margin:0 0 24px}
 @media(max-height:460px){.vi{max-width:none;gap:8px}.vh{display:none}.vt .b,#pit .vt .b{min-height:48px}.vt h3{font-size:22px}}
+/* a theme's own scene fills the stage */
+#stage>#hh>.play{position:absolute;left:0;top:0;width:100%;height:calc(100% - 36px);z-index:-1;display:block}#stage:has(.play) #scene{display:none}#game #stage:has(.play){min-height:max(38dvh,330px)}.count #stage:has(.play){min-height:62dvh!important}#stage>#hh:has(.play){position:static;margin-top:8px;justify-content:flex-start}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#cd.mini{font-size:72px;height:56px;align-self:flex-end}
 </style></head><body>
 <div id="home" hidden></div>
 <div id="game" hidden><div id="stage"><canvas id="scene" aria-hidden="true"></canvas><div id="bar"></div><div id="prog" aria-hidden="true" hidden></div><div id="hh"></div></div><div id="pit"><div id="v"></div></div></div>
@@ -2572,7 +2574,7 @@ const dot=(x,y,r)=>`M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r
 /* ---------------- motion */
 const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
 // background, words on it, the bar that breaks out, words on that, the deep side
-const PAL=[['#2F4DFF','#FFFFFF','#FFD233','#1B1300','#FFFFFF'],['#FF7A1F','#2A0D00','#1D2BFF','#FFFFFF','#FFFFFF'],['#00B06F','#00190F','#FFE14A','#1B1300','#FFFFFF'],['#FF5277','#2B0010','#FFE14A','#1B1300','#FFFFFF'],['#6A3DF0','#FFFFFF','#FFA3EE','#2A0024','#FFFFFF'],['#FFC61A','#1F1500','#FF5A3C','#1F0600','#FFFFFF'],['#17C3CF','#002226','#FF4B2B','#1F0600','#FFFFFF'],['#BBA5FF','#1A0B45','#5A23E8','#FFFFFF','#FFFFFF']];
+const PAL=[['#2F4DFF','#FFFFFF','#FFD233','#1B1300','#FFFFFF'],['#FF7A1F','#2A0D00','#1D2BFF','#FFFFFF','#FFFFFF'],['#00B06F','#00190F','#FFE14A','#1B1300','#FFFFFF'],['#FF5277','#2B0010','#FFE14A','#1B1300','#FFFFFF'],['#6A3DF0','#FFFFFF','#FFA3EE','#2A0024','#FFFFFF'],['#FFC61A','#1F1500','#FF5A3C','#1F0600','#FFFFFF'],['#17C3CF','#002226','#FF4B2B','#1F0600','#FFFFFF'],['#BBA5FF','#1A0B45','#5A23E8','#FFFFFF','#FFFFFF'],['#E9EEFF','#101B4D','#FFD233','#101B4D','#FFFFFF']];
 const mod=(a,b)=>(a%b+b)%b,TAU=Math.PI*2;
 // one bar: a thick line with round ends
 const pill=(g,x,y,len,th,ang=0)=>{g.lineWidth=th;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(ang)*Math.max(.1,len),y+Math.sin(ang)*Math.max(.1,len));g.stroke()};
@@ -2594,7 +2596,42 @@ const MOVES=[
  // Time Pass: bouncing
  (g,w,h,t,u,C)=>{const n=Math.ceil(w/(u*2.2))+1;for(let i=0;i<n;i++){const per=1+rnd(i)*.6,f=mod(t/per+rnd(i+3),1),H=h*(.3+rnd(i+6)*.55),y=4*f*(1-f),q=Math.max(0,1-Math.min(f,1-f)*14),r=u*1.25;C(i%6===2?2:i%2);const sq=q*r*.55;pill(g,i*u*2.2+u*.6-sq/2-r*.05,h-u*.75-y*H+q*r*.18,.1+sq,r*(1-q*.35),0)}},
  // Word Factory: pistons
- (g,w,h,t,u,C)=>{const s=u*1.55,n=Math.ceil(w/s)+1;for(let i=0;i<n;i++){const p=snap(t*.8+i*.17),up=mod(Math.floor(p),2)?1-(p-Math.floor(p)):p-Math.floor(p),L=h*(.16+.38*up+.08*rnd(i));C(i%8===3?2:i%2);pill(g,i*s+u*.6,i%2?h+u*.2-L:-u*.2,L,u*1.05,Math.PI/2)}}];
+ (g,w,h,t,u,C)=>{const s=u*1.55,n=Math.ceil(w/s)+1;for(let i=0;i<n;i++){const p=snap(t*.8+i*.17),up=mod(Math.floor(p),2)?1-(p-Math.floor(p)):p-Math.floor(p),L=h*(.16+.38*up+.08*rnd(i));C(i%8===3?2:i%2);pill(g,i*s+u*.6,i%2?h+u*.2-L:-u*.2,L,u*1.05,Math.PI/2)}},
+ // Box Office: bars sinking slowly
+ (g,w,h,t,u,C)=>{const s=u*3.4,n=Math.ceil(w/s)+1;for(let i=0;i<n;i++){const H=h+u*4,y=mod(t*h*.16+rnd(i+2)*H,H)-u*2;C(i%5===2?2:0);pill(g,i*s,y,u*1.8,u*1.05,0)}}];
+/* ---------------- theme scenes: SCENES[theme name](g, w, h, t) draws one frame; t is seconds since it opened */
+const SCENES={
+ // Box Office: a ticket from every film industry drops into one box, then the box shuts
+ 'Box Office':(g,w,h,t)=>{
+  const BLUE='#2F4DFF',NAVY='#101B4D',PALE='#B9C8FF',WHITE='#FFFFFF',YELLOW='#FFD233',DEEP='#2138C4';
+  const names=['Tollywood','Bollywood','Kollywood','Mollywood','Sandalwood','Hollywood'],looks=[[WHITE,NAVY],[NAVY,WHITE],[PALE,NAVY],[WHITE,NAVY],[NAVY,WHITE],[PALE,NAVY]],side=[-1,1,-.5,.8,-.9,.4];
+  const FALL=1.15,GAP=.42,SHUT=3.55,OPEN=7.3,LOOP=8.2,clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>x*x*(3-2*x),at=t%LOOP;
+  const bh=Math.min(h*.36,w*.3),bw=bh*1.75,d=bh*.24,inn=bw*.07,cx=w/2,base=h-Math.max(6,h*.05),lid=ease(clamp((at-SHUT)/.8))*(1-ease(clamp((at-OPEN)/.7)));
+  let sq=0;names.forEach((_,i)=>{const s=(at-(i*GAP+FALL*.92))/.5;if(s>0&&s<1)sq+=Math.sin(s*Math.PI)*.045*(1-s)});
+  const type=(s,x,y,max,size,color)=>{g.font=`800 ${size}px Mona,system-ui,sans-serif`;const m=g.measureText(s).width;if(m>max)g.font=`800 ${size*max/m}px Mona,system-ui,sans-serif`;g.fillStyle=color;g.textAlign='center';g.textBaseline='middle';g.fillText(s,x,y)};
+  const shape=(p,c)=>{g.fillStyle=c;g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+  g.save();g.translate(cx,base);g.scale(1+sq,1-sq);
+  // the inside of the box
+  shape([[-bw/2,-bh],[bw/2,-bh],[bw/2-inn,-bh-d],[-bw/2+inn,-bh-d]],NAVY);
+  // the tickets
+  const tw=bw*.68,th=tw*.34;
+  names.forEach((name,i)=>{const k=(at-i*GAP)/FALL;if(k<=0||k>=1)return;
+    const y0=-base-th,y1=-bh+th*1.1,x=side[i]*Math.min(w*.3,bw*.55)*Math.pow(1-k,1.4),y=y0+(y1-y0)*Math.pow(k,1.6);
+    g.save();g.translate(x,y);g.rotate(side[i]*.3*(1-k));
+    const r=th*.17,X=tw/2,Y=th/2;g.fillStyle=looks[i][0];g.beginPath();g.moveTo(-X,-Y);g.lineTo(X,-Y);g.lineTo(X,-r);g.arc(X,0,r,-Math.PI/2,Math.PI/2,true);g.lineTo(X,Y);g.lineTo(-X,Y);g.lineTo(-X,r);g.arc(-X,0,r,Math.PI/2,-Math.PI/2,true);g.closePath();g.fill();
+    g.strokeStyle=looks[i][1];g.globalAlpha=.35;g.lineCap='butt';g.lineWidth=Math.max(1,th*.035);g.setLineDash([th*.09,th*.08]);g.beginPath();g.moveTo(X-th*.55,-Y);g.lineTo(X-th*.55,Y);g.stroke();g.setLineDash([]);g.globalAlpha=1;
+    type(name,-th*.2,th*.04,tw-th*1.3,th*.56,looks[i][1]);g.restore()});
+  // flaps, hinged on the two sides, then the front
+  const a=(1-lid)*2.62;[-1,1].forEach(s=>{const L=bw/2,B=L-inn,dx=Math.cos(a),dy=Math.sin(a)*.62;shape([[s*L,-bh],[s*(L-L*dx),-bh-L*dy],[s*(B-B*dx),-bh-d-B*dy],[s*B,-bh-d]],s<0?PALE:'#CBD6FF')});
+  shape([[-bw/2,-bh],[bw/2,-bh],[bw/2,0],[-bw/2,0]],BLUE);g.fillStyle=DEEP;g.fillRect(-bw/2,-bh,bw,Math.max(2,bh*.035));
+  type('Box Office',0,-bh*.47,bw*.84,bh*.36,WHITE);
+  // the seal, the one yellow thing
+  const p=clamp((at-SHUT-.75)/.4)*(1-clamp((at-OPEN+.3)/.3));if(p>0){const r=bh*.17*(p<1?p*(1.6-.6*p):1);g.fillStyle=YELLOW;g.beginPath();g.arc(0,-bh-d*.42,r,0,Math.PI*2);g.fill();shape([[-r*.3,-bh-d*.42-r*.45],[r*.5,-bh-d*.42],[-r*.3,-bh-d*.42+r*.45]],NAVY)}
+  g.restore()}
+};
+const sceneOf=l=>S&&S.solo?'':CAT.themes[themeOf(l)][0],stageScene=(name,speed=1)=>`<canvas class="play" data-scene="${name}" data-speed="${speed}" aria-hidden="true"></canvas>`;
+function playScenes(now){$$('canvas.play').forEach(c=>{const b=c.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);if(!b.width)return;const W=Math.round(b.width*d),H=Math.round(b.height*d);if(c.width!==W||c.height!==H){c.width=W;c.height=H}else if(RM&&c.drawn)return;
+  c.t0??=now;c.drawn=true;const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,b.width,b.height);SCENES[c.dataset.scene](g,b.width,b.height,RM?5:(now-c.t0)/1000*c.dataset.speed)})}
 const stages=new Set(),seen=new IntersectionObserver(l=>l.forEach(e=>e.target.vis=e.isIntersecting));
 function animate(c,theme,pal,calm){c.th=theme;c.pl=pal;c.calm=calm;c.vis=true;c.t0=rnd(theme+1)*40;if(!stages.has(c)){stages.add(c);seen.observe(c)}}
 function paintCanvas(c,now){const b=c.getBoundingClientRect();if(!b.width)return;const d=Math.min(devicePixelRatio||1,1.75),W=Math.round(b.width*d),H=Math.round(b.height*d);if(c.width!==W||c.height!==H){c.width=W;c.height=H}
@@ -2610,7 +2647,7 @@ function frame(now){const dt=Math.min(.04,(now-last)/1000);last=now;
   const f=$('#fx');if(bits.length){const d=Math.min(devicePixelRatio||1,1.75);if(f.width!==Math.round(innerWidth*d)||f.height!==Math.round(innerHeight*d)){f.width=Math.round(innerWidth*d);f.height=Math.round(innerHeight*d)}const g=f.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,innerWidth,innerHeight);g.lineCap='round';
     for(const p of bits){p.a+=dt;p.vy+=1500*dt;p.vx*=1-.9*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=p.vr*dt;g.strokeStyle=p.c;pill(g,p.x-Math.cos(p.r)*p.l/2,p.y-Math.sin(p.r)*p.l/2,p.l,p.w,p.r)}
     bits=bits.filter(p=>p.y<innerHeight+60&&p.a<5);clean=true}else if(clean){f.getContext('2d').clearRect(0,0,f.width,f.height);clean=false}
-  clock();requestAnimationFrame(frame)}
+  playScenes(now);clock();requestAnimationFrame(frame)}
 // eyes follow the finger or the mouse, and wander when nothing moves
 let looked=0;const look=(x,y)=>{const s=document.documentElement.style;s.setProperty('--ex',x.toFixed(1)+'px');s.setProperty('--ey',y.toFixed(1)+'px')};
 addEventListener('pointermove',e=>{looked=performance.now();look((e.clientX/innerWidth-.5)*8,(e.clientY/innerHeight-.5)*8)},{passive:true});
@@ -2628,10 +2665,10 @@ function wipe(pal,mid){if(RM||document.hidden||wiping){mid();return}
   const b=[...W.children],go=(from,to,ease,gap,ms)=>Promise.all(b.map((e,i)=>e.animate([{transform:`translateX(${from}vw)`},{transform:`translateX(${to}vw)`}],{duration:ms,delay:(i===odd?0:70+Math.abs(i-odd)*gap),easing:ease,fill:'both'}).finished));
   whoosh();const end=()=>{W.innerHTML='';wiping=false};
   Promise.race([go(-126,0,'cubic-bezier(.6,0,.1,1)',28,400),new Promise(r=>setTimeout(r,900))]).then(()=>{wiping=false;mid();wiping=true;return Promise.race([go(0,126,'cubic-bezier(.7,0,.2,1)',28,430),new Promise(r=>setTimeout(r,900))])}).then(end,end).then(()=>{if(S&&(token||S.solo))draw()})}
-const themeOf=l=>l<N?CAT.levels[l][1]:[0,3,4][l-N]??0,first=t=>CAT.levels.findIndex(l=>l[1]===t),count=t=>CAT.levels.filter(l=>l[1]===t).length,num=l=>l-first(themeOf(l))+1;
+const themeOf=l=>l<N?CAT.levels[l][1]:[0,3,4,8][l-N]??0,first=t=>CAT.levels.findIndex(l=>l[1]===t),count=t=>CAT.levels.filter(l=>l[1]===t).length,num=l=>l-first(themeOf(l))+1;
 const place=l=>S&&S.solo?`Daily quiz, level ${S.solo.level+1}`:l<N?`${CAT.themes[themeOf(l)][0]}, level ${num(l)}`:`${CAT.themes[themeOf(l)][1]}, shuffled`,lname=l=>S&&S.solo&&l>=N?`Level ${S.solo.level+1}`:l<N?CAT.levels[l][0]:'Shuffle';
 // the colour moves on with every question; the picture stays with the theme
-const palOf=(l,q=0)=>mod(themeOf(l)+q*3,PAL.length);
+const palOf=(l,q=0)=>mod(themeOf(l)+q*4,PAL.length);
 function setPal(k){const P=PAL[k],r=document.documentElement.style;['--bg','--on','--pop','--pon','--pit'].forEach((n,i)=>r.setProperty(n,P[i]));$('meta[name=theme-color]').content=P[0]}
 function paint(l,q=0){const k=palOf(l,q);setPal(k);animate($('#scene'),themeOf(l),k,true)}
 const hero=html=>{$('#hh').innerHTML=html};
@@ -2677,7 +2714,7 @@ const ROUND=[['Type of chai',[['Asha','Noon',68,4,[31, 27]],['Dev','Tulsi',53,1,
 function alive(){let n=0,l=0;const near=e=>{const b=e?.getBoundingClientRect();return b&&b.top<innerHeight&&b.bottom>0};
   const round=()=>{const [q,a]=ROUND[n++%ROUND.length];$('#round').innerHTML=`<p class="rq">${q}</p><div class="intro">${a.map(([w,x,pt,c,pr],i)=>`<div class="ans" style="--c:var(--c${c});--d:${(2-i)*420+200}ms;--p:${pt}"><span class="nm">${w}</span><em>+${pt}</em><strong>${x}</strong><span class="st">${tier({pts:pt})}</span>${meters(pr)}</div>`).join('')}</div>`};
   const codes=()=>{$('#codes').innerHTML=Array.from({length:4},(_,i)=>`<span><b style="animation-delay:${i*90}ms">${'ABCDEHKMPRTY'[Math.floor(Math.random()*12)]}</b></span>`).join('')};
-  const light=()=>{const t=$$('#themes .strip');t.forEach((e,i)=>e.classList.toggle('lit',i===l%8));l++};
+  const light=()=>{const t=$$('#themes .strip');t.forEach((e,i)=>e.classList.toggle('lit',i===l%t.length));l++};
   round();codes();light();if(RM)return;
   homeT=[setInterval(()=>near($('#round'))&&round(),5200),setInterval(()=>near($('#codes'))&&codes(),2600),setInterval(light,1800)];
   const io=new IntersectionObserver(es=>es.forEach((e,i)=>{if(e.isIntersecting){io.unobserve(e.target);setTimeout(()=>e.target.classList.remove('wait'),i*70)}}),{rootMargin:'0px 0px -6% 0px'});$$('.deep .bx').forEach(e=>{if(e.getBoundingClientRect().top>innerHeight){e.classList.add('wait');io.observe(e)}})}
@@ -2802,7 +2839,7 @@ async function send(text,url){try{if(navigator.share&&matchMedia('(pointer:coars
 const startLabel=()=>`Start: ${lname(pickL())}`;
 let heroT=-1,known=new Set(),codeAt='';
 function lobby(){
-  const free=S.max-S.players.length;{const t=themeOf(pickL()),n=t!==heroT;heroT=t;hero(`<h2 class="big ${n?'go':''}">${CAT.themes[t][0]}</h2>`);wide($('#hh h2'),innerWidth<900?170:300)}
+  const free=S.max-S.players.length;{const t=themeOf(pickL()),n=t!==heroT;heroT=t;if(SCENES[CAT.themes[t][0]]){if(n||!$('#hh .play'))hero(`<h2 class="sr">${CAT.themes[t][0]}</h2>${stageScene(CAT.themes[t][0])}`)}else{hero(`<h2 class="big ${n?'go':''}">${CAT.themes[t][0]}</h2>`);wide($('#hh h2'),innerWidth<900?170:300)}}
   $('#v').innerHTML=`<div class="bx"><div id="inv"><div><p class="dim">Room code</p><p class="code" aria-label="${esc([...S.room].join(' '))}">${[...S.room].map((c,i)=>`<span style="--i:${i}${codeAt===S.room?';animation:none':''}">${c}</span>`).join('')}</p></div><div id="qr" role="img" aria-label="QR code for this room">${qr()}</div></div>
   <div class="row wrap" style="margin-top:16px"><button class="b w" id="inv1">Invite friends</button><a class="b" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Play Hatke with me: '+link())}">WhatsApp</a></div></div>
   <div class="bx"><div id="who" style="margin-top:0">${S.players.map(p=>`<div class="chip ${p.on?'':'off'} ${known.has(p.id)?'':'new'}" data-p="${p.id}" style="${col(p)}"><span class="nm">${esc(p.name)}</span><span class="st">${sub(p)}</span>${EYE}${boss()&&p.id!==S.me?`<button data-kick="${p.id}" aria-label="Remove ${esc(p.name)}">×</button>`:''}</div>`).join('')}${free?`<span class="dim">${free} seat${free>1?'s':''} open</span>`:''}</div>${S.players.length>1?saysRow():''}</div>
@@ -2811,7 +2848,7 @@ function lobby(){
   $('#inv1').onclick=()=>send('Play Hatke with me. Room '+S.room+':',link());
   $$('[data-kick]').forEach(b=>b.onclick=()=>{const p=S.players.find(x=>x.id===b.dataset.kick);if(p&&confirm(`Remove ${p.name} from the room?`))call({do:'kick',id:p.id})});
   bindChooser()}
-function cdown(){mine=null;Object.keys(bars).forEach(k=>S.players.some(p=>p.id===k)||delete bars[k]);if(!S.q)for(const k in bars)bars[k]=0;hero(`<div id="cd" class="cd" role="timer"></div>`);$('#v').innerHTML=`<h2 style="font-size:clamp(44px,12vw,84px)">${kin(S.q===(S.n||10)-1?'Last one':'Question '+(S.q+1),200)}</h2><p class="dim" style="margin-top:10px;font-size:21px">${esc(lname(S.level))}</p><div class="g"></div>${lanes()}`}
+function cdown(){mine=null;Object.keys(bars).forEach(k=>S.players.some(p=>p.id===k)||delete bars[k]);if(!S.q)for(const k in bars)bars[k]=0;const sc=!S.q&&SCENES[sceneOf(S.level)]?stageScene(sceneOf(S.level),1.3):'';hero(`<div id="cd" class="cd ${sc?'mini':''}" role="timer"></div>${sc}`);$('#v').innerHTML=`<h2 style="font-size:clamp(44px,12vw,84px)">${kin(S.q===(S.n||10)-1?'Last one':'Question '+(S.q+1),200)}</h2><p class="dim" style="margin-top:10px;font-size:21px">${esc(lname(S.level))}</p><div class="g"></div>${lanes()}`}
 const bigQ=()=>fit($('#hh h2'),innerWidth<900?44:84,24,innerWidth<900?Math.max(92,innerHeight*.18):innerHeight*.45);let asked='',lockId='';
 function ask(){const m=me(),id=S.level+'.'+S.q;if(asked!==id||!$('#hh h2')){asked=id;hero(`<h2>${kin(S.prompt,120)}</h2>${S.hint?`<p>${esc(S.hint)}</p>`:''}`);bigQ()}
   $('#v').innerHTML=`<div id="ask" style="display:contents"><div class="row" id="ck"><div class="clock"><b>${EYE}</b></div><span id="sec"></span></div>
