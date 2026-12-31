@@ -26,6 +26,8 @@ for more in ('movies.json',):     # themes kept as plain files next to this one,
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), more), encoding='utf-8') as f: more = json.load(f)
     LEVELS += [dict(l, set=len(THEMES)) for l in more['levels']]
     THEMES.append(more['theme'])
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'india.json'), encoding='utf-8') as f:      # questions that took the place of ones only Hindi speakers could answer
+    for more in json.load(f): LEVELS[more['level']]['qs'][more['at']] = more
 N, T = len(LEVELS), len(THEMES)
 PACKS = list(dict.fromkeys(t[1] for t in THEMES))     # India, World, Words, Movies
 CATALOGUE = ''
@@ -213,6 +215,7 @@ def distance(a, b, cap):
 
 @functools.lru_cache(maxsize=60)
 def question(level, q): return Question(DAILY[q[0]][q[1]][q[2]] if level == 'daily' else LEVELS[level]['qs'][q])
+def indian(level, Q): return THEMES[LEVELS[level]['set']][1] == 'India' or 'Indian' in Q.text      # whether to look an answer up with India in mind
 def catalogue():
     """What the page needs to know: themes, level names and the questions for "Try it", each with two sample answers."""
     tries = []
@@ -446,7 +449,7 @@ class Room:
     @property
     def Q(self): return question(*self.refs[self.q])
     @property
-    def india(self): return THEMES[LEVELS[self.refs[self.q][0]]['set']][1] in ('India', 'Movies')
+    def india(self): return indian(self.refs[self.q][0], self.Q)
 
     def match(self, raw):
         Q = self.Q
@@ -786,7 +789,7 @@ def play_daily(do, d, ip):
         near = Q.near(raw)
         if Q.rule and not re.search(Q.rule, norm(raw)): return {'bad': 'That doesn’t fit. Try another.', 'near': near}
         if Q.theme and not Q.full and JUDGE.ready() and len(norm(raw)) > 1 and allow(ip, 'quizai', 12, 60):
-            got = JUDGE.ask(Q, raw, near[0] if near else '', Q.india if refs[q][0] == 'daily' else THEMES[LEVELS[refs[q][0]]['set']][1] in ('India', 'Movies'))
+            got = JUDGE.ask(Q, raw, near[0] if near else '', Q.india if refs[q][0] == 'daily' else indian(refs[q][0], Q))
             if got and near and got[1] >= .85:
                 hit = Q.check(near[0])
                 if hit: return dict(name=Q.name.get(hit[0], near[0]), pts=points(hit[1]), parts=hit[1], tips=tips(points(hit[1]), hit[0]))
