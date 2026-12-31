@@ -2453,7 +2453,7 @@ function skyFrame(now){
   for(const b of bits){b.a+=dt;b.vy+=420*dt;b.vx*=1-1.2*dt;b.vy*=1-.8*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.r+=b.vr*dt;g.save();g.translate(b.x,b.y);g.rotate(b.r);g.scale(1,Math.cos(b.a*7+b.r));g.fillStyle=b.c;g.globalAlpha=Math.max(0,1-b.a/2.6);g.fillRect(-b.s/2,-b.s/2,b.s,b.s);g.restore()}bits=bits.filter(b=>b.a<2.6);
   // theme scenes
   $$('canvas[data-scene]').forEach(e=>{const r=e.getBoundingClientRect();if(!r.width||r.bottom<0||r.top>H)return;const w=Math.round(r.width*D),h=Math.round(r.height*D);if(e.width!==w||e.height!==h){e.width=w;e.height=h}if(e.was!==e.dataset.scene){e.was=e.dataset.scene;e.t0=now}
-    const q=e.getContext('2d');q.setTransform(D,0,0,D,0,0);q.clearRect(0,0,r.width,r.height);q.save();q.lineCap=q.lineJoin='round';try{(SCENES[e.dataset.scene]||SCENES._)(q,r.width,r.height,RM?5:(now-e.t0)/1000*(e.dataset.speed||1))}catch(x){}q.restore()});
+    const q=e.getContext('2d');q.setTransform(D,0,0,D,0,0);q.clearRect(0,0,r.width,r.height);q.save();q.lineCap=q.lineJoin='round';try{const n=e.dataset.scene,T=()=>RM?5:(now-e.t0)/1000*(e.dataset.speed||1);if(IN3D.includes(n)&&!(window.S3D&&!S3D.has(n))&&load3d(now)){if(window.S3D){if(e.in3!==n){e.in3=n;e.t0=now}if(!S3D.draw(n,q,r.width,r.height,T(),D))SCENES[n](q,r.width,r.height,T())}}else(SCENES[n]||SCENES._)(q,r.width,r.height,T())}catch(x){}q.restore()});
   clock();requestAnimationFrame(skyFrame)}
 
 /* ---------------- one signature animation per theme, by the theme's name.
@@ -2461,6 +2461,8 @@ function skyFrame(now){
 const TINT=[STONE,INK,'#93979D'],mod=(a,b)=>(a%b+b)%b,rnd=i=>{const x=Math.sin(i*127.1+3.7)*43758.5;return x-Math.floor(x)},TAU=Math.PI*2;
 const box=(g,x,y,w,h,r,c)=>{g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()},disc=(g,x,y,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,TAU);g.fill()};
 const word=(g,s,x,y,px,c=INK)=>{g.fillStyle=c;g.font=`800 ${px}px Gabarito,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(s,x,y+px*.04)};
+// themes with a real 3D scene (made in /3d). It loads when first needed. No 3D on this device: the drawing in SCENES is used
+const IN3D=['Junction'];let got3d=0;const load3d=now=>{if(!got3d){got3d=now;const x=document.createElement('script');x.src='/scenes3d.js?{{V3D}}';x.onerror=()=>got3d=-1e9;document.head.append(x)}return window.S3D||now-got3d<4000};
 const SCENES={
  _:(g,w,h,t)=>{for(let i=0;i<5;i++){const x=w*(.12+i*.19)+Math.sin(t+i)*6,y=h*(.35+.18*Math.sin(t*.8+i*2)),s=h*.3;g.strokeStyle='rgba(23,24,27,.4)';g.lineWidth=1.2;g.beginPath();g.moveTo(x,y);g.lineTo(w/2,h);g.stroke();drawKite(g,i,x,y,s,Math.sin(t+i)*.12)}},
  // Box Office: a ticket from every film industry drops into one box, then the box shuts
@@ -2497,9 +2499,39 @@ const SCENES={
  Dhaba:(g,w,h,t)=>{const x=w*.5,gw=h*.34,top=h*.56,fill=mod(t/3.4,1),f=Math.min(1,fill*1.35);g.fillStyle='#ffffff';g.beginPath();g.moveTo(x-gw/2,top);g.lineTo(x+gw/2,top);g.lineTo(x+gw*.38,h*.95);g.lineTo(x-gw*.38,h*.95);g.fill();const y=h*.93-(h*.33)*f,k=.38+.12*f*.9;g.fillStyle='#FF6A1F';g.beginPath();g.moveTo(x-gw*k,y);g.lineTo(x+gw*k,y);g.lineTo(x+gw*.36,h*.93);g.lineTo(x-gw*.36,h*.93);g.fill();
   if(f<1){g.strokeStyle='#FF6A1F';g.lineWidth=5;g.beginPath();g.moveTo(x+gw*.7,h*.14);g.quadraticCurveTo(x+2,h*.12,x,y);g.stroke()}g.save();g.translate(x+gw*1.15,h*.13);g.rotate(f<1?-.45:0);box(g,-gw*.42,-h*.11,gw*.84,h*.22,8,'#17181B');g.strokeStyle=INK;g.lineWidth=5;g.beginPath();g.arc(gw*.5,0,h*.07,-1.5,1.5);g.stroke();g.restore();
   g.strokeStyle='rgba(23,24,27,.35)';g.lineWidth=3;[-1,1].forEach(s=>{g.beginPath();for(let i=0;i<9;i++)g.lineTo(x-gw*1.5+s*9+Math.sin(i*.8+t*3)*4,h*.8-i*h*.05);g.stroke()});box(g,x-gw*2,h*.84,gw,h*.09,6,'#93979D')},
- // the train goes by
- Junction:(g,w,h,t)=>{const y=h*.8,cw=h*1.15,L=cw*4+w,x0=mod((t+1.6)*w*.32,L+cw)-cw*4;g.strokeStyle=INK;g.lineWidth=4;g.beginPath();g.moveTo(0,y+h*.1);g.lineTo(w,y+h*.1);g.stroke();for(let i=0;i<w/22;i++){g.beginPath();g.moveTo(i*22,y+h*.1);g.lineTo(i*22,y+h*.17);g.stroke()}
-  for(let i=0;i<4;i++){const x=x0+i*cw,b=Math.sin(t*14+i)*1.2;box(g,x,h*.3+b,cw*.94,h*.46,i===3?18:8,i===3?'#17181B':'#6B6F76');box(g,x,h*.54+b,cw*.94,h*.06,0,i===3?'#FF6A1F':'#fff');for(let k=0;k<3;k++)box(g,x+cw*(.1+k*.28),h*.37+b,cw*.18,h*.13,4,'#E7E8E9');[.2,.72].forEach(k=>{disc(g,x+cw*k,y+2,h*.085,INK);disc(g,x+cw*k,y+2,h*.03,'#fff')})}},
+ // a fast train crosses a viaduct at sunrise. The camera travels with it, so the land slides by in layers of paper
+ Junction:(g,w,h,t)=>{const go=t*h*.62,ease=1-Math.pow(1-Math.min(1,t/2.2),3),deck=h*.7,k=g.getTransform().a||1;
+  const cast=(b,y,a=.2)=>{g.shadowColor=`rgba(23,24,27,${a})`;g.shadowBlur=b*h*k;g.shadowOffsetX=0;g.shadowOffsetY=y*h*k},none=()=>{g.shadowColor='transparent'};
+  const air=g.createLinearGradient(0,0,0,h);air.addColorStop(0,'#DADCDF');air.addColorStop(.75,'#F4F4F3');g.fillStyle=air;g.fillRect(0,0,w,h);
+  // the sun comes up behind the hills
+  const sx=w*.66,sy=h*(.62-.3*ease),sr=h*.135,halo=g.createRadialGradient(sx,sy,sr,sx,sy,sr*3.2);halo.addColorStop(0,'rgba(255,106,31,.22)');halo.addColorStop(1,'rgba(255,106,31,0)');g.fillStyle=halo;g.fillRect(0,0,w,h);
+  const ball=g.createRadialGradient(sx-sr*.35,sy-sr*.4,sr*.1,sx,sy,sr);ball.addColorStop(0,'#FF8A4A');ball.addColorStop(1,'#FF6A1F');disc(g,sx,sy,sr,ball);
+  // clouds
+  cast(.05,.03,.14);[[.1,.16,.2],[.55,.1,.15],[1.05,.24,.17]].forEach(([a,y,s],i)=>{const x=mod(a*w*1.1-go*.035*(i+1),w+h)-h*.5,r=h*s;g.fillStyle='#fff';g.beginPath();g.roundRect(x-r,h*y,r*2,r*.36,r*.18);g.roundRect(x-r*.5,h*y-r*.24,r*.95,r*.5,r*.25);g.fill()});
+  // hills, far to near
+  [[.47,.085,.62,'#D0D2D5',.05,1],[.56,.075,.45,'#B4B7BB',.12,4],[.68,.06,.33,'#989CA1',.25,8]].forEach(([y,a,l,c,v,s])=>{cast(.06,-.012,.22);g.fillStyle=c;g.beginPath();g.moveTo(-20,h+20);for(let x=-20;x<=w+20;x+=5){const q=(x+go*v)/(h*l)+s;g.lineTo(x,h*y-h*a*(Math.sin(q)+.55*Math.sin(q*1.9+s)+.22*Math.sin(q*4.3)))}g.lineTo(w+20,h+20);g.fill()});
+  // poles and wires behind the train
+  none();const gap=h*.95,p0=-mod(go,gap),wire=deck-h*.265;g.strokeStyle='#5E6268';g.lineWidth=Math.max(1,h*.006);
+  for(let x=p0-gap;x<w+gap;x+=gap){g.beginPath();g.moveTo(x,deck);g.lineTo(x,wire-h*.05);g.moveTo(x,wire-h*.03);g.lineTo(x+h*.07,wire-h*.03);g.stroke();g.globalAlpha=.55;g.beginPath();g.moveTo(x+h*.06,wire-h*.03);g.quadraticCurveTo(x+gap/2+h*.06,wire+h*.03,x+gap+h*.06,wire-h*.03);g.stroke();g.globalAlpha=1}
+  // the train
+  const H=h*.175,L=h*.86,nose=(w*.5+Math.min(w*.3,h*.55))-(1-ease)*(w+h*.6)+Math.sin(t*.7)*h*.015,fy=deck-h*.018;
+  const beam=g.createLinearGradient(nose,0,nose+h*.6,0);beam.addColorStop(0,'rgba(255,255,255,.75)');beam.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=beam;g.beginPath();g.moveTo(nose-h*.02,fy-H*.32);g.lineTo(nose+h*.6,fy-H*.75);g.lineTo(nose+h*.6,fy+h*.01);g.lineTo(nose-h*.02,fy-H*.2);g.fill();
+  const n=Math.ceil((nose+h)/L)+1;for(let i=n;i>=0;i--){const x=nose-i*L,b=Math.sin(t*9+i*1.7)*h*.0014;if(x<-4)continue;g.save();g.translate(x,fy+b);
+   for(const q of [.2,.27,.73,.8])disc(g,-L*q,h*.004,h*.017,'#17181B');
+   const shell=()=>{g.beginPath();if(i)g.roundRect(-L+h*.008,-H,L-h*.016,H,[h*.016,h*.016,h*.01,h*.01]);else{g.moveTo(-L+h*.008,-H+h*.012);g.quadraticCurveTo(-L+h*.008,-H,-L+h*.02,-H);g.lineTo(-h*.4,-H);g.bezierCurveTo(-h*.22,-H,-h*.1,-H*.66,-h*.012,-H*.3);g.quadraticCurveTo(h*.012,-H*.06,-h*.035,0);g.lineTo(-L+h*.008,0);g.closePath()}};
+   if(i)box(g,-h*.012,-H*.86,h*.024,H*.74,2,'#3A3D42');
+   cast(.05,.03,.3);const skin=g.createLinearGradient(0,-H,0,0);skin.addColorStop(0,'#FFFFFF');skin.addColorStop(.62,'#F1F1F1');skin.addColorStop(1,'#C9CBCE');g.fillStyle=skin;shell();g.fill();none();shell();g.clip();
+   g.fillStyle='#6B6F76';g.fillRect(-L,-H*.2,L*1.1,H*.07);
+   if(i){box(g,-L+h*.1,-H*.74,L-h*.2,H*.36,h*.012,'#17181B')}else{box(g,-L+h*.1,-H*.74,L-h*.46,H*.36,h*.012,'#17181B');g.fillStyle='#17181B';g.beginPath();g.moveTo(-h*.325,-H*.93);g.quadraticCurveTo(-h*.2,-H*.93,-h*.095,-H*.58);g.quadraticCurveTo(-h*.17,-H*.44,-h*.27,-H*.5);g.closePath();g.fill();g.fillStyle='rgba(255,255,255,.22)';g.beginPath();g.moveTo(-h*.29,-H*.86);g.lineTo(-h*.25,-H*.86);g.lineTo(-h*.21,-H*.54);g.lineTo(-h*.25,-H*.53);g.fill();disc(g,-h*.035,-H*.27,H*.05,'#fff')}
+   const m=i?6:4,ww=((i?L-h*.2:L-h*.46)-h*.012)/m;for(let j=0;j<m;j++){const X=-L+h*.112+j*ww;box(g,X,-H*.68,ww-h*.012,H*.24,h*.007,'#FFE3D2');g.globalAlpha=.55;box(g,X,-H*.68,(ww-h*.012)*.45,H*.24,h*.007,'#fff');g.globalAlpha=1}
+   for(const q of [-L+h*.045,i?-h*.085:-L+h*.045]){g.strokeStyle='rgba(23,24,27,.28)';g.lineWidth=Math.max(.8,h*.004);g.strokeRect(q,-H*.78,h*.04,H*.68)}
+   g.restore();if(i===1){g.strokeStyle='#3A3D42';g.lineWidth=Math.max(1,h*.007);g.beginPath();g.moveTo(x-L*.55,fy-H);g.lineTo(x-L*.49,fy-H-h*.035);g.lineTo(x-L*.55,wire+h*.004);g.moveTo(x-L*.59,wire+h*.004);g.lineTo(x-L*.51,wire+h*.004);g.stroke()}}
+  // the viaduct
+  const P=h*.4,q0=-mod(go,P)-P;cast(.05,.02,.3);const stone=g.createLinearGradient(0,deck,0,h);stone.addColorStop(0,'#7C8086');stone.addColorStop(1,'#5B5F65');g.fillStyle=stone;g.beginPath();g.moveTo(-20,deck+h*.02);g.lineTo(w+20,deck+h*.02);g.lineTo(w+20,h+20);
+  for(let x=q0+Math.ceil((w+P*2-q0)/P)*P;x>=q0;x-=P){g.lineTo(x+P*.9,h+20);g.lineTo(x+P*.9,deck+h*.075+P*.4);g.arc(x+P*.5,deck+h*.075+P*.4,P*.4,0,Math.PI,true);g.lineTo(x+P*.1,h+20)}g.lineTo(-20,h+20);g.closePath();g.fill();
+  box(g,-20,deck,w+40,h*.032,0,'#A9ACB1');none();g.fillStyle='rgba(255,255,255,.5)';g.fillRect(0,deck,w,Math.max(1,h*.005));
+  // treetops close to the camera
+  cast(.07,-.01,.3);g.fillStyle='#17181B';const T=h*.27,v=go*1.7,i0=Math.floor(v/T)-1;g.beginPath();for(let i=i0;i<i0+w/T+4;i++){if(rnd(i)<.35)continue;const x=i*T-v+rnd(i+3)*T*.5,r=h*(.05+rnd(i+7)*.055);g.moveTo(x+r,h*1.02);g.ellipse(x,h*1.02,r,r*1.75,0,0,TAU)}g.fill();none()},
  // the giant wheel at a mela
  Tamasha:(g,w,h,t)=>{const x=w/2,y=h*.5,r=h*.38;g.strokeStyle=INK;g.lineWidth=4;g.beginPath();g.moveTo(x-r*.7,h*.98);g.lineTo(x,y);g.lineTo(x+r*.7,h*.98);g.stroke();g.lineWidth=3;g.beginPath();g.arc(x,y,r,0,TAU);g.stroke();for(let i=0;i<8;i++){const a=t*.5+i*TAU/8,p=x+Math.cos(a)*r,q=y+Math.sin(a)*r;g.lineWidth=2;g.beginPath();g.moveTo(x,y);g.lineTo(p,q);g.stroke();box(g,p-h*.07,q,h*.14,h*.1,5,TINT[i%3])}disc(g,x,y,7,'#FF6A1F');[-1,1].forEach(s=>{for(let i=0;i<3;i++){const p=x+s*(r*1.55+i*r*.75),H=h*(.3+.08*i);g.fillStyle=i%2?ASH:'#fff';g.beginPath();g.moveTo(p-r*.34,h*.98);g.lineTo(p,h*.98-H);g.lineTo(p+r*.34,h*.98);g.fill()}})},
  // letters that keep changing the word

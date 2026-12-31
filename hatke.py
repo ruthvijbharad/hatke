@@ -7,7 +7,7 @@ Test it on your own:         python3 hatke.py --test    (opens the private admin
 Put it online for good:      see README.md
 Needs Python 3.8 or newer, nothing else.
 """
-import base64, difflib, functools, getpass, hashlib, hmac, html, http.client, json, math, os, random, re, secrets, shutil, socket, ssl, subprocess, sys, threading, time, unicodedata, urllib.parse, zlib
+import base64, difflib, functools, getpass, gzip, hashlib, hmac, html, http.client, json, math, os, random, re, secrets, shutil, socket, ssl, subprocess, sys, threading, time, unicodedata, urllib.parse, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import webbrowser
 
@@ -32,9 +32,12 @@ CATALOGUE = ''
 PAGE = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'page.html'), encoding='utf-8').read()     # everything the player sees
 def beside(name):
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name), 'rb') as f: return f.read()
-FILES = {'/icon.svg': ('image/svg+xml', beside('icon.svg')), '/icon.png': ('image/png', beside('icon.png')), '/card.png': ('image/png', beside('card.png')),
+FILES = {'/scenes3d.js': ('text/javascript', beside('scenes3d.js')), '/icon.svg': ('image/svg+xml', beside('icon.svg')), '/icon.png': ('image/png', beside('icon.png')), '/card.png': ('image/png', beside('card.png')),
          '/app.webmanifest': ('application/manifest+json', json.dumps(dict(name=BRAND, short_name=BRAND, start_url='/', display='standalone', background_color='#E6E7E8', theme_color='#E6E7E8',
                               icons=[dict(src='/icon.png', sizes='512x512', type='image/png'), dict(src='/icon.svg', sizes='any', type='image/svg+xml')])).encode())}
+
+ZIPPED = {'/scenes3d.js': gzip.compress(FILES['/scenes3d.js'][1], 9)}
+PAGE = PAGE.replace('{{V3D}}', '%08x' % zlib.crc32(FILES['/scenes3d.js'][1]))     # a new version gets a new address
 
 def norm(s):
     s = unicodedata.normalize('NFKD', str(s)).encode('ascii', 'ignore').decode()
@@ -541,7 +544,9 @@ class Room:
     def jump(self, me, d):
         to, lv, q = d.get('to'), d.get('level'), d.get('q')
         if to == 'freeze': self.freeze = not self.freeze
-        elif to == 'lobby': self.go('lobby')
+        elif to == 'lobby':
+            if type(lv) is int and 0 <= lv < N + len(PACKS): self.pick = lv
+            self.go('lobby')
         elif to in ('count', 'ask', 'end'):
             if type(lv) is not int or not 0 <= lv < N + len(PACKS): lv = self.level
             q = q if type(q) is int and 0 <= q < 10 else 0
@@ -902,17 +907,21 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
     timeout = 40
     def log_message(self, *a): pass
-    def send(self, body, kind='application/json', code=200, keep='no-store'):
+    def send(self, body, kind='application/json', code=200, keep='no-store', packed=False):
         self.send_response(code)
         self.send_header('Content-Type', kind if kind.startswith('image/png') else kind + '; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', keep)
+        if packed:
+            self.send_header('Content-Encoding', 'gzip')
+            self.send_header('Vary', 'Accept-Encoding')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Referrer-Policy', 'same-origin')
         self.end_headers()
         if self.command != 'HEAD': self.wfile.write(body)
     def do_GET(self):
         path = urllib.parse.unquote(self.path.split('?')[0])
+        if path in ZIPPED and 'gzip' in self.headers.get('Accept-Encoding', ''): return self.send(ZIPPED[path], FILES[path][0], keep='public, max-age=86400', packed=True)
         if path in FILES: return self.send(FILES[path][1], FILES[path][0], keep='public, max-age=86400')
         if path == '/healthz': return self.send(b'ok', 'text/plain')
         if path == '/status':
