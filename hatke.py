@@ -48,6 +48,7 @@ class Question:
         self.text, self.hint, self.theme, self.full = d['q'], d['hint'], 'n' in d, bool(d.get('full'))     # full: the list is complete, so nothing else can be right
         self.no = set(d.get('no') or ())       # real names that are wrong here, so spelling help leaves them alone
         self.fuzzy = self.theme or bool(d.get('fuzzy'))
+        self.rule, self.india = d.get('rule'), bool(d.get('india'))     # rule: a pattern that every answer has to match, listed or not
         self.parts, self.alias, self.name, self.tips = {}, {}, {}, {}
         if self.theme:
             size = len(d['n'])
@@ -58,7 +59,7 @@ class Question:
             for i, line in enumerate(d['n']):
                 names = line.split('|')
                 key = norm(names[0])
-                self.parts[key] = (round(60 * min(1, i / (n - 1)) ** .7), round(30 * min(1, math.log(1 + i) / math.log(31))))
+                self.parts[key] = (d['r'][i] if 'r' in d else round(60 * min(1, i / (n - 1)) ** .7), round(30 * min(1, math.log(1 + i) / math.log(31))))
                 self.name[key] = names[0]
                 self.alias[key] = key
                 if n * .08 <= i <= min(top, max(8, n * .7)): self.tips[key] = ''
@@ -200,7 +201,7 @@ def distance(a, b, cap):
 
 
 @functools.lru_cache(maxsize=60)
-def question(level, q): return Question(LEVELS[level]['qs'][q])
+def question(level, q): return Question(DAILY[q[0]][q[1]][q[2]] if level == 'daily' else LEVELS[level]['qs'][q])
 def catalogue():
     """What the page needs to know: themes, level names and the questions for "Try it", each with two sample answers."""
     tries = []
@@ -648,9 +649,29 @@ SAFE = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 def india_now(): return time.time() + 19800
 def today(): return int(india_now() // 86400) - DAY_ONE + 1
 
+# The daily quiz has its own questions, in daily.json: a list of days, each with three levels of five, harder level by level.
+# After the last day they come round again in a new mix, each staying in its own level.
+try:
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'daily.json'), encoding='utf-8') as f: DAILY = json.load(f)
+except (OSError, ValueError): DAILY = []         # without the file, the daily quiz uses the party questions
+DAILY_FROM = 3                         # the first day that uses them (2 January 2027), so no quiz changes while people are playing it
+
+def own_quiz(day):
+    lap, turn = divmod(day - DAILY_FROM, len(DAILY))
+    out = []
+    for lv in range(QUIZ_LEVELS):
+        row = []
+        for i in range(QUIZ_LENGTH):
+            order = list(range(len(DAILY)))
+            if lap: random.Random('hatke own %d %d %d' % (lap, lv, i)).shuffle(order)
+            row.append(('daily', (order[turn], lv, i)))
+        out.append(row)
+    return out
+
 @functools.lru_cache(maxsize=8)
 def quiz(day):
     """The questions of one day. The whole stock is used up before anything comes back."""
+    if DAILY and day >= DAILY_FROM: return own_quiz(day)
     per = QUIZ_LEVELS * QUIZ_LENGTH
     turns = N * 10 // per
     lap, turn = divmod(day - 1, turns)
@@ -716,8 +737,9 @@ def play_daily(do, d, ip):
         hit = Q.check(raw) or Q.alike(raw)
         if hit: return dict(name=Q.name.get(hit[0]) or raw.lower(), pts=points(hit[1]), parts=hit[1], tips=tips(points(hit[1]), hit[0]))
         near = Q.near(raw)
+        if Q.rule and not re.search(Q.rule, norm(raw)): return {'bad': 'That doesn’t fit. Try another.', 'near': near}
         if Q.theme and not Q.full and JUDGE.ready() and len(norm(raw)) > 1 and allow(ip, 'quizai', 12, 60):
-            got = JUDGE.ask(Q, raw, near[0] if near else '', THEMES[LEVELS[refs[q][0]]['set']][1] == 'India')
+            got = JUDGE.ask(Q, raw, near[0] if near else '', Q.india if refs[q][0] == 'daily' else THEMES[LEVELS[refs[q][0]]['set']][1] == 'India')
             if got and near and got[1] >= .85:
                 hit = Q.check(near[0])
                 if hit: return dict(name=Q.name.get(hit[0], near[0]), pts=points(hit[1]), parts=hit[1], tips=tips(points(hit[1]), hit[0]))
