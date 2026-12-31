@@ -19,3 +19,16 @@ On the free plan the site sleeps after 15 minutes with no visitors. The next vis
 ## AI key on your own computer
     python3 hatke.py --key
 Never put the key inside the code or on GitHub.
+
+## The daily quiz and UPI passes
+The daily quiz is at `/daily`. Level 1 is free every day. Levels 2 and 3 need a pass.
+Payments stay closed until you add these under **Environment** on your Render Web Service:
+
+| Name | What to put |
+| --- | --- |
+| `UPI_ID` | your UPI ID, the one players pay to |
+| `UPI_NAME` | the name to show, optional |
+| `OWNER_KEY` | a secret of your own, 12 letters or more. It opens `/owner` and signs the passes. Changing it cancels every pass. |
+| `PASS_PRICE` | rupees for 30 days, optional (49 if left out) |
+
+When someone pays, check the amount and the code in your UPI app, then approve that code at `/owner`.
