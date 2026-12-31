@@ -33,7 +33,7 @@ PAGE = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'page.html'
 def beside(name):
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name), 'rb') as f: return f.read()
 FILES = {'/icon.svg': ('image/svg+xml', beside('icon.svg')), '/icon.png': ('image/png', beside('icon.png')), '/card.png': ('image/png', beside('card.png')),
-         '/app.webmanifest': ('application/manifest+json', json.dumps(dict(name=BRAND, short_name=BRAND, start_url='/', display='standalone', background_color='#2F4DFF', theme_color='#2F4DFF',
+         '/app.webmanifest': ('application/manifest+json', json.dumps(dict(name=BRAND, short_name=BRAND, start_url='/', display='standalone', background_color='#E6E7E8', theme_color='#E6E7E8',
                               icons=[dict(src='/icon.png', sizes='512x512', type='image/png'), dict(src='/icon.svg', sizes='any', type='image/svg+xml')])).encode())}
 
 def norm(s):
