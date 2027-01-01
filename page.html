@@ -2676,7 +2676,7 @@ const any=a=>a[Math.floor(Math.random()*a.length)],randName=()=>{let n;do n=any(
 const SAYS=['Wah!','Arre yaar!','Kya baat!','Seriously?','Too easy','Ek aur!'];
 
 let room=null,token=null,S=null,key='',endAt=0,fails=0,seq=0,shown=0,timer=null;
-const post=async(d,ms=7000)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch('/',{method:'POST',body:JSON.stringify(d),signal:c.signal});const j=await r.json();if(!r.ok||j.error)throw 0;return j}finally{clearTimeout(t)}};
+const post=async(d,ms=7000)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch('/',{method:'POST',body:JSON.stringify({v:2,...d}),signal:c.signal});const j=await r.json();if(!r.ok||j.error)throw 0;return j}finally{clearTimeout(t)}};
 const toast=(t,ms=0)=>{const n=$('#net');n.textContent=t;n.hidden=!t;if(ms)setTimeout(()=>{if(n.textContent===t)n.hidden=true},ms)};
 async function call(d={}){
   if(S&&S.solo)return soloCall(d);
@@ -2883,8 +2883,10 @@ let D=null,dTimer=null,payT=null;
 const dGet=k=>{try{return JSON.parse(mem.get(k)||'null')}catch(e){return null}},old=d=>D&&!D.test&&d<D.real,dkey=d=>(D&&D.test?'x':old(d)?'a':'d')+d,dayLog=d=>{const a=dGet(dkey(d))||{};if(old(d))for(const [l,x] of Object.entries(dGet('d'+d)||{}))if(x.length>=(a[l]||[]).length)a[l]=x;return a},pass=()=>mem.get('pass')||'';
 const dayDone=(d,l=0)=>(dayLog(d)[l]||[]).length>=(D?D.per:5);
 const dayNow=()=>Math.floor((Date.now()+198e5)/864e5)-20817;
-const streak=()=>{const t=D&&!D.test?D.real:dayNow(),ok=d=>((dGet('d'+d)||{})[0]||[]).length>=5;let d=ok(t)?t:t-1,n=0;while(d>0&&ok(d)){n++;d--}return n};
+const streak=()=>{const t=D&&!D.test?D.real:dayNow(),ok=d=>((dGet('d'+d)||{})[0]||[]).length>=5||mem.get('k'+d)==='1';let d=ok(t)?t:t-1,n=0;while(d>0&&ok(d)){n++;d--}return n};
 const sumPts=a=>a.reduce((x,y)=>x+y[1],0),t4=p=>p<20?0:p<43?1:p<65?2:p<88?3:4;
+// 1 January 2027: the questions changed during the day, so that day starts again once on every device. 'k' keeps the streak of whoever had finished
+if(dayNow()===2&&!mem.get('r2')){if((dayLog(2)[0]||[]).length>=5)mem.set('k2','1');mem.set('d2',null);mem.set('r2','1')}
 const squares=a=>`<span class="sq" role="img" aria-label="${a.map(x=>x[1]).join(', ')} points">${a.map(x=>`<i class="t${t4(x[1])}"></i>`).join('')}</span>`;
 const dDate=(d=D.day)=>new Date(Date.UTC(2026,11,30+d,12)),dName=o=>dDate().toLocaleDateString('en-GB',{timeZone:'UTC',...o});
 const packUp=()=>{const o={p:pass(),n:mem.get('name')||'',d:{}},t=D.real;for(let d=Math.max(1,t-120);d<=t;d++){const l=dGet('d'+d)||{};if(Object.keys(l).length)o.d[d]=d<t?{0:(l[0]||[]).map(x=>[null,x[1]])}:l}return location.origin+'/daily#m='+btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};

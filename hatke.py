@@ -761,6 +761,10 @@ class Till:
 TILL = Till()
 
 def play_daily(do, d, ip):
+    if d.get('v') != 2 and do in ('day', 'quiz', 'quizans'):        # a tab left open since before the questions changed: its questions no longer match ours
+        if do == 'quiz': return {'error': 1}
+        if do == 'quizans': return {'old': 1}
+        return dict(play_daily('day', {**d, 'v': 2}, ip), names=['Refresh page', 'Refresh page'])
     if do == 'day':
         t = india_now()
         until = TILL.valid(d.get('pass'))
