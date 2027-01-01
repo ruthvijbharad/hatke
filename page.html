@@ -2715,7 +2715,7 @@ function home(msg=''){
   <div class="deep"><div class="in bento">
   <section class="bx hue try" style="--w:9"><p class="mono" style="font-size:15px">Try one now</p><h2 id="tq">${esc(T[0])}</h2><form id="df"><input id="dw" maxlength="40" placeholder="Your answer" aria-label="${esc(T[0])}" autocomplete="off" spellcheck="false" enterkeyhint="go"><button class="b">Go</button></form><p id="dm" role="status">Most people say ${esc(T[1][0])}. Can you beat it?</p><div id="worms"></div></section>
   <section class="bx off1" style="--w:7;--s:4"><div class="scale">${[['Everyone says this','10'],['Common','20'],['Uncommon','43'],['Rare','65'],['Black sheep','88']].map(([n,v],k)=>`<div class="${k===4?'hot':''}" style="--k:${k}">${n}<small>${v}+</small>${k===4?EYE:''}</div>`).join('')}</div><h3>The rarer it is, the more you get</h3><p class="dim">10 points for being right, up to 60 for rarity and 30 for surprise. The same answer always scores the same.</p></section>
-  <section class="bx" style="--w:5"><div class="num">25</div><div class="dr" aria-hidden="true"><i>${EYE}</i></div><h3>Seconds to answer</h3><p class="dim">Wrong tries are free. Small spelling mistakes are fine.</p></section>
+  <section class="bx" style="--w:5"><div class="num">25</div><div class="dr" aria-hidden="true"><i>${EYE}</i></div><h3>Seconds to answer</h3><p class="dim">In party rooms. The daily quiz has no clock. Wrong tries are free.</p></section>
   <section class="bx off1" style="--w:3;--s:7"><div class="same" aria-hidden="true"><i>Samosa</i><i>Samosa</i></div><h3>Same answer? Split it</h3><p class="dim">Say what your friend said and you both get half.</p></section>
   <section class="bx" style="--w:3"><div class="ballots" aria-hidden="true">${['Common','Uncommon','Rare','Not an answer'].map((x,k)=>`<i style="--i:${k};font-style:normal">${x}</i>`).join('')}</div><h3>Rejected? Call a vote</h3><p class="dim">Your friends decide in secret how rare it was, or if it counts at all.</p></section>
   </div>
@@ -2824,10 +2824,11 @@ function lobby(){
 function cdown(){mine=null;Object.keys(bars).forEach(k=>S.players.some(p=>p.id===k)||delete bars[k]);if(!S.q)for(const k in bars)bars[k]=0;hero(`<div id="cd" class="cd" role="timer"></div>`);$('#v').innerHTML=`<h2 style="font-size:clamp(44px,12vw,84px)">${kin(S.q?'Question '+(S.q+1):(S.n||10)+' questions',200)}</h2><p class="dim" style="margin-top:10px;font-size:21px">${esc(lname(S.level))}</p><div class="g"></div>${lanes()}`}
 const bigQ=()=>fit($('#hh h2'),innerWidth<900?44:84,24,innerWidth<900?Math.max(92,innerHeight*.18):innerHeight*.45);let asked='',lockId='';
 function ask(){const m=me(),id=S.level+'.'+S.q;if(asked!==id||!$('#hh h2')){asked=id;hero(`<h2>${kin(S.prompt,120)}</h2>${S.hint?`<p>${esc(S.hint)}</p>`:''}`);bigQ()}
-  $('#v').innerHTML=`<div id="ask" style="display:contents"><div class="row" id="ck"><div class="clock"><b>${EYE}</b></div><span id="sec"></span></div>
-  ${m.done?`<p class="dim" style="margin-top:24px">You locked in</p><div class="locked" style="${col(m)};margin-top:6px"><h2 class="mine">${esc(m.answer)}</h2>${EYE}</div>`:`<form id="f" class="row"><input id="w" maxlength="60" placeholder="Your answer" aria-label="Your answer" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="send"><button class="b y">Lock in</button></form><p class="msg" role="alert" style="margin-top:8px"></p><div class="near"></div>`}
+  $('#v').innerHTML=`<div id="ask" style="display:contents">${S.solo?'':`<div class="row" id="ck"><div class="clock"><b>${EYE}</b></div><span id="sec"></span></div>`}
+  ${m.done?`<p class="dim" style="margin-top:24px">You locked in</p><div class="locked" style="${col(m)};margin-top:6px"><h2 class="mine">${esc(m.answer)}</h2>${EYE}</div>`:`<form id="f" class="row"><input id="w" maxlength="60" placeholder="Your answer" aria-label="Your answer" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="send"><button class="b y">Lock in</button></form><p class="msg" role="alert" style="margin-top:8px"></p><div class="near"></div>${S.solo?'<button type="button" class="b s" id="skip" style="margin-top:8px;align-self:flex-start">Skip this one</button>':''}`}
   <div class="g"></div>${m.done&&S.players.length>1?saysRow():''}${lanes()}</div>`;
   if(m.done){if(lockId!==id){lockId=id;const b=$('.locked').getBoundingClientRect();burst(b.left+b.width/2,b.top+b.height/2,22,[getComputedStyle($('.locked')).backgroundColor,PAL[palOf(S.level,S.q)][2]],.7);beep(260,.2,.07,900)}return}
+  if($('#skip'))$('#skip').onclick=soloSkip;
   const w=$('#w');w.focus({preventScroll:true});let busy=false;const q=S.q,level=S.level;
   const say=(t,near=[],calm)=>{const e=$('.msg'),n=$('.near');if(!e||!w.isConnected)return;e.textContent=t;e.classList.toggle('calm',!!calm);n.innerHTML=near.length?'<span>Did you mean</span>'+near.map(x=>`<button type="button" class="b s">${esc(x)}</button>`).join(''):'';n.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{w.value=near[i];go(near[i])})};
   const go=async word=>{if(busy)return;busy=true;const slow=setTimeout(()=>say('Checking…',[],true),300);const r=await call({do:'answer',word,q,level});clearTimeout(slow);busy=false;if(!w.isConnected)return;
@@ -2869,7 +2870,7 @@ function final(){const id=S.room+S.players.map(p=>p.total).join();$('#game').cla
   $('#v').innerHTML=`<div class="bx"><table><tr><th>Player</th><th>Levels won</th><th>Points</th></tr>${rank('total').map(p=>`<tr style="${col(p)}"><td>${esc(p.name)}</td><td>${p.wins}</td><td><b>${p.total}</b></td></tr>`).join('')}</table></div><div class="act">${boss()?'<button class="b y g" id="again">New game</button>':'<p class="dim" style="padding:12px 0">The host can start a new game.</p>'}</div>`;
   if($('#again'))$('#again').onclick=()=>{mine=null;call({do:'reset'})}}
 let lastS=-1,lastN='';
-function clock(){if(!S)return;if(S.solo)soloTick();if(!S)return;const l=S.paused?S.left:Math.max(0,(endAt-performance.now())/1000),c=Math.ceil(l),b=$('.clock b');
+function clock(){if(!S)return;if(S.solo)return;const l=S.paused?S.left:Math.max(0,(endAt-performance.now())/1000),c=Math.ceil(l),b=$('.clock b');
   if(b&&S.phase==='ask'){b.style.transform=`translateX(calc((100% - 32px) * ${(Math.min(1,l/S.secs)-1).toFixed(4)}))`;$('#ck').classList.toggle('low',l<=6)}
   const n=$('#cd');if(n&&S.phase==='count'){const x=String(Math.max(1,Math.min(3,c)));if(n.textContent!==x)n.innerHTML=`<span>${x}</span>`}
   if(c===lastS)return;lastS=c;const s=$('#sec'),r=$('#rs2');if(s)s.textContent=c;if(r)r.textContent=c?`(${c})`:'';
@@ -2920,16 +2921,16 @@ async function dPlay(l){let j;try{j=await post({do:'quiz',day:D.day,level:l,pass
   if(j.old)return daily();if(j.lock)return payPage();scrollTo(0,0);
   const a=dayLog(D.day)[l]||[],name=mem.get('name')||'You';asked=lockId=lastTop='';for(const k in bars)delete bars[k];bars.me=sumPts(a)/(D.per*100);
   S={solo:{level:l,qs:j.qs,busy:false,test:D.test},room:'d'+D.day+'.'+l,phase:'count',level:N,q:a.length,n:j.qs.length,secs:D.secs,left:0,me:'me',head:'me',paused:false,pick:0,played:[],max:1,tips:[],vote:null,verdict:null,players:[{id:'me',name,color:0,score:sumPts(a),total:0,wins:0,on:true,done:false,ready:false,answer:null,pts:0,clash:false,tries:[]}]};
-  key='';shownAt='daily';soloGo('count',3.2)}
-function soloGo(phase,secs){S.phase=phase;[S.prompt,S.hint]=S.solo.qs[S.q];S.left=secs;endAt=performance.now()+secs*1000;draw()}
-function soloTick(){if(S.solo.test&&S.phase==='ask'&&!S.solo.run){endAt=performance.now()+S.secs*1000;return}if(S.solo.busy||performance.now()<endAt)return;if(S.phase==='count')return soloGo('ask',S.secs);
-  if(S.phase==='ask'){const s=S;S.solo.busy=true;post({do:'quizans',day:D.day,level:S.solo.level,q:S.q,skip:1,pass:pass(),key:D.test}).catch(()=>({})).then(j=>{if(S!==s)return;S.solo.busy=false;soloDone(null,0,j.tips||[])})}}
+  key='';shownAt='daily';soloGo()}
+// no clock here: a question waits for an answer or a skip, and the next one waits for a tap
+function soloGo(){S.phase='ask';[S.prompt,S.hint]=S.solo.qs[S.q];S.left=0;endAt=0;draw()}
+function soloSkip(){if(S.solo.busy)return;const s=S;s.solo.busy=true;post({do:'quizans',day:D.day,level:s.solo.level,q:s.q,skip:1,pass:pass(),key:D.test}).catch(()=>({})).then(j=>{if(S!==s)return;s.solo.busy=false;soloDone(null,0,j.tips||[])})}
 function soloDone(name,pts,tips,parts){const m=S.players[0],g=dayLog(D.day),l=S.solo.level;m.done=!!name;m.answer=name;m.pts=pts;m.parts=parts;m.score+=pts;S.tips=tips;(g[l]=g[l]||[])[S.q]=[name,pts,parts];mem.set(dkey(D.day),JSON.stringify(g));
   const s=S,to=()=>{if(S!==s)return;S.phase='reveal';S.left=0;endAt=0;draw()};if(name){draw();setTimeout(to,900)}else to()}
 async function soloCall(d){const s=S,m=s.players[0];
   if(d.do==='answer'&&s.phase==='ask'&&!m.done&&!s.solo.busy){s.solo.busy=true;let j;try{j=await post({do:'quizans',day:D.day,level:s.solo.level,q:s.q,word:d.word,pass:pass(),key:D.test})}catch(e){s.solo.busy=false;return null}
-    s.solo.busy=false;if(S!==s)return {};if(j.old){toast('A new day has started.',2500);daily();return {}}if(j.lock){payPage();return {}}if(j.bad)return j;endAt=performance.now()+6e4;soloDone(j.name,j.pts,j.tips,j.parts);return {}}
-  if(d.do==='ready'&&s.phase==='reveal'){if(s.q+1>=s.n){const l=s.solo.level;wipe(0,()=>dEnd(l,true));return {}}s.q++;Object.assign(m,{done:false,answer:null,pts:0,parts:null});soloGo('ask',S.secs)}
+    s.solo.busy=false;if(S!==s)return {};if(j.old){toast('A new day has started.',2500);daily();return {}}if(j.lock){payPage();return {}}if(j.bad)return j;soloDone(j.name,j.pts,j.tips,j.parts);return {}}
+  if(d.do==='ready'&&s.phase==='reveal'){if(s.q+1>=s.n){const l=s.solo.level;wipe(0,()=>dEnd(l,true));return {}}s.q++;Object.assign(m,{done:false,answer:null,pts:0,parts:null});soloGo()}
   return {}}
 function dEnd(l,fresh){dFrame('daily');dPal(2);const a=dayLog(D.day)[l]||[],pts=sumPts(a),n=streak(),more=l+1<D.levels&&!dayDone(D.day,l+1);
   hero(`<p class="lt">${esc(D.names[l])}</p><div class="date" style="font-size:min(44vw,40dvh)">${pts}</div><p class="mono" style="margin-top:24px">out of ${D.per*100}</p>`);if(fresh){cheer();party2()}
@@ -3011,14 +3012,14 @@ async function answers(level,q,use){let j;try{j=await ask1('answers',{level,q})}
 /* the Test button inside a game */
 async function jump(d){try{const j=await ask1('jump',{room,token,...d});if(j.bad)toast(j.bad,3500);if(j.phase){if(d.to!=='freeze')lastTop=partied=asked=lockId='';mine=null;if(d.to!=='freeze')shownAt='';shown=++seq;key='';S=j;endAt=performance.now()+(j.left||0)*1000;draw()}}catch(e){oops()}}
 const fillIn=w=>{const i=$('#w');if(i){i.value=w;i.focus()}else toast('Open the question first, then pick an answer.',2500)};
-async function testSheet(){const s=S;if(s.solo){const d=sheet(`<h2>Test controls</h2><div class="stack">${s.phase==='ask'?'<button class="b go" id="t1">See the answers</button>':''}<button class="b" id="t2">${s.solo.run?'Stop the clock':'Start the clock'}</button><button class="b" id="t3">Back to admin</button></div>`);d.dataset.kind='test';
-    if($('#t1'))$('#t1').onclick=async()=>{try{const j=await ask1('day',{day:D.day}),r=j.qs[s.solo.level][s.q];answers(r[0],r[1],fillIn)}catch(e){oops()}};$('#t2').onclick=()=>{shut();s.solo.run=!s.solo.run;toast(s.solo.run?'The clock is running.':'The clock is stopped. Take your time.',2500)};$('#t3').onclick=()=>{shut();admin()};return}
+async function testSheet(){const s=S;if(s.solo){const d=sheet(`<h2>Test controls</h2><div class="stack">${s.phase==='ask'?'<button class="b go" id="t1">See the answers</button>':''}<button class="b" id="t3">Back to admin</button></div>`);d.dataset.kind='test';
+    if($('#t1'))$('#t1').onclick=async()=>{try{const j=await ask1('day',{day:D.day}),r=j.qs[s.solo.level][s.q];answers(r[0],r[1],fillIn)}catch(e){oops()}};$('#t3').onclick=()=>{shut();admin()};return}
   const at=Math.max(0,s.q),d=sheet(`<h2>Test controls</h2><div class="stack">${s.phase==='ask'?'<button class="b go" id="t1">See the answers</button>':'<button class="b go" data-j="0">Try this question again</button>'}<div class="two"><button class="b" data-j="-1">Previous question</button><button class="b" data-j="1">Next question</button><button class="b" data-g="lobby">The room</button><button class="b" data-g="end">The winner</button></div><button class="b" id="t5">${s.test.freeze?'Start the clock':'Stop the clock'}</button><button class="b" id="t3">Back to admin</button></div>`);d.dataset.kind='test';
   $$('#sheet [data-g]').forEach(b=>b.onclick=()=>{shut();jump({to:b.dataset.g,level:s.level,q:at})});$$('#sheet [data-j]').forEach(b=>b.onclick=()=>{shut();jump({to:'ask',level:s.level,q:Math.max(0,Math.min(9,at+ +b.dataset.j))})});
   $('#t5').onclick=()=>{shut();jump({to:'freeze'});toast(s.test.freeze?'The clock is running.':'The clock is stopped. Take your time.',2500)};
   if($('#t1'))$('#t1').onclick=()=>{const i=A&&A.qs.findIndex(l=>l.includes(s.prompt));if(!A||i<0)return ask1('info').then(j=>{A=j;const i=A.qs.findIndex(l=>l.includes(s.prompt));answers(i,A.qs[i].indexOf(s.prompt),fillIn)}).catch(oops);answers(i,A.qs[i].indexOf(s.prompt),fillIn)};
   $('#t3').onclick=()=>{const d={room,token,do:'leave'};mem.set('t-'+room,null);shut();admin();post(d).catch(()=>{})}}
-function retry(){if(!S.solo)return jump({to:'ask',level:S.level,q:S.q});const m=S.players[0],g=dayLog(D.day),l=S.solo.level;m.score-=m.pts;g[l]=(g[l]||[]).slice(0,S.q);mem.set(dkey(D.day),JSON.stringify(g));Object.assign(m,{done:false,answer:null,pts:0,parts:null});lastTop=lockId=asked='';soloGo('ask',S.secs)}
+function retry(){if(!S.solo)return jump({to:'ask',level:S.level,q:S.q});const m=S.players[0],g=dayLog(D.day),l=S.solo.level;m.score-=m.pts;g[l]=(g[l]||[]).slice(0,S.q);mem.set(dkey(D.day),JSON.stringify(g));Object.assign(m,{done:false,answer:null,pts:0,parts:null});lastTop=lockId=asked='';soloGo()}
 
 const code=location.pathname.slice(1).toUpperCase();
 if(/^[A-Z]{4}$/.test(code)){room=code;token=mem.get('t-'+code);(async()=>{show('game');$('#game').className='join';paint(5);$('#bar').innerHTML=logo('a','href="/"');
