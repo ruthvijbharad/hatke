@@ -273,6 +273,7 @@ a:not(.b):not(.logo){color:inherit;font-weight:650}.daily .act{position:static;m
 @media(min-width:900px){.strips .strip{height:116px;font-size:27px;padding:0 20px 18px}#themes .strip,#themes .strip:hover{height:88px}.bento{gap:88px 16px}.show h1{font-size:clamp(72px,7.8vw,140px)}}
 @media(max-height:760px) and (max-width:899px){#flock svg{width:19vw}#flock .bs{width:30vw}#flock{margin-bottom:12px;padding-top:8px}}
 /* the admin page */
+@media(max-width:430px){#bar .t{font-size:16px}#bar .logo{font-size:30px}}
 .own .bx{padding:16px 0 0;display:grid;gap:12px}.own .bx h3{font-size:28px;margin:0;padding:0}.own select{width:100%;height:56px;font:600 17px Mona,system-ui;border:0;border-radius:0;padding:0 12px;background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}.own label{font-weight:650;display:block;margin-bottom:6px}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.own .two .b,#sheet .two .b{font-size:16px;padding:0 12px;white-space:normal;line-height:1.15;text-align:left}.b.go{background:var(--ink)!important;color:#fff!important}.own .logo{color:var(--ink)}.stack{display:grid;gap:8px}.own svg.q,.own .q svg{width:176px;height:176px}
 #sheet{border:0;padding:24px 20px;margin:auto;width:min(94vw,560px);max-height:88dvh;overflow-y:auto;background:var(--pit);color:var(--ink)}#sheet::backdrop{background:rgba(0,0,0,.6)}#sheet h2{font-size:34px;margin:0 56px 14px 0;line-height:1}#sheet .x{position:absolute;right:12px;top:12px;width:44px;height:44px;font-size:28px;line-height:1}#sheet .pack{font-weight:800;margin:20px 0 4px}.qrow{display:block;width:100%;text-align:left;padding:10px 0;border-bottom:1px solid var(--s2)}
 .al{list-style:none;padding:0;margin-top:12px}.al li{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--s2)}.al small{color:var(--low);font-size:14px}.al button{text-decoration:underline;text-align:left;font-weight:650}
@@ -2604,7 +2605,7 @@ const mod=(a,b)=>(a%b+b)%b,TAU=Math.PI*2;
 const pill=(g,x,y,len,th,ang=0)=>{g.lineWidth=th;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(ang)*Math.max(.1,len),y+Math.sin(ang)*Math.max(.1,len));g.stroke()};
 const snap=x=>{const i=Math.floor(x),f=Math.min(1,(x-i)*2.2),s=1-Math.pow(1-f,4);return i+s+Math.sin(f*Math.PI)*.09},rnd=i=>{const x=Math.sin(i*127.1+3.7)*43758.5;return x-Math.floor(x)};
 // g canvas, w h size, t seconds, u unit of thickness, C(k): 0 darker, 1 lighter, 2 the odd one
-const MOVES=[
+const MOVES0=[
  // Baarish: rain
  (g,w,h,t,u,C)=>{const n=Math.ceil(w/(u*1.5))+6;for(let i=0;i<n;i++){const sp=.55+rnd(i)*.6,L=u*(2+rnd(i+9)*5),H=h+L*2+u*2,y=mod(t*sp*h*.55+rnd(i+4)*H,H)-L-u,x=i*u*1.5-y*.28,odd=i%11===5;C(odd?2:i%3?0:1);pill(g,x,y,L,u*(odd?.8:.62),1.85)}},
  // Dhaba: steam
@@ -2625,7 +2626,8 @@ const MOVES=[
  (g,w,h,t,u,C)=>{const big=h>300,B=Math.min(w*.62,h*(big?.62:.9)),x=big?w*.5:w-B*.62,y=h*(big?.56:.72),H=big?B*.42:h*.5,N=['Bollywood','Tollywood','Kollywood','Mollywood','Hollywood','Sandalwood'],n=N.length;
   for(let i=0;i<n;i++){const f=mod(t/7+i/n,1),k=Math.min(1,f/.8),X=x+Math.sin(i*2.4)*B*.34*(1-k*.45),Y=-H*.5+k*k*(y+H*.75),W=B*(big?.5:.62),T=W*.24;C(i===1?2:i%2);g.save();g.beginPath();g.rect(0,0,w,y);g.clip();g.translate(X,Y);g.rotate(Math.sin(i*1.7+t*.5)*.3*(1-k));g.fillStyle=g.strokeStyle;g.beginPath();g.rect(-W/2,-T/2,W,T);g.fill();g.globalCompositeOperation='destination-out';g.fillStyle='#000';g.font=`800 ${T*.6}px Mona`;g.textAlign='center';g.textBaseline='middle';g.fillText(N[i],0,T*.04);g.restore()}
   C(1);g.fillStyle=g.strokeStyle;g.beginPath();g.moveTo(x-B/2,y);g.lineTo(x+B/2,y);g.lineTo(x+B*.44,y+H);g.lineTo(x-B*.44,y+H);g.fill();g.lineWidth=u*.3;for(const d of [-1,1]){g.beginPath();g.moveTo(x+d*B/2,y);g.lineTo(x+d*B*.68,y+H*.2);g.stroke()}}];
-const SAYS_WHAT=['Fruit, birds, cricket, colours','Dosas, chai, cities, brands','Biryani, toffees, games, places','Football, Marvel, cars, countries','Letter puzzles, hidden words','Sayings, slang, famous pairs','Pokemon, pop stars, countries','Word building, odd letters','Superheroes, villains, singers'];
+const MOVES=[4,1,2,8,6,0,7,5].map(i=>MOVES0[i]);       // which one each category gets
+const SAYS_WHAT=CAT.themes.map(t=>t[2]);
 const stages=new Set(),seen=new IntersectionObserver(l=>l.forEach(e=>e.target.vis=e.isIntersecting));
 function animate(c,theme,pal,calm){c.th=theme;c.pl=pal;c.calm=calm;c.vis=true;c.t0=rnd(theme+1)*40;if(!stages.has(c)){stages.add(c);seen.observe(c)}}
 function paintCanvas(c,now){const b=c.getBoundingClientRect();if(!b.width)return;const d=Math.min(devicePixelRatio||1,1.75),W=Math.round(b.width*d),H=Math.round(b.height*d);if(c.width!==W||c.height!==H){c.width=W;c.height=H}
@@ -2660,7 +2662,7 @@ function wipe(pal,mid){if(RM||document.hidden||wiping){mid();return}
   whoosh();const end=()=>{W.innerHTML='';wiping=false};
   Promise.race([go(-126,0,'cubic-bezier(.6,0,.1,1)',28,400),new Promise(r=>setTimeout(r,900))]).then(()=>{wiping=false;mid();wiping=true;return Promise.race([go(0,126,'cubic-bezier(.7,0,.2,1)',28,430),new Promise(r=>setTimeout(r,900))])}).then(end,end).then(()=>{if(S&&(token||S.solo))draw()})}
 const themeOf=l=>l<N?CAT.levels[l][1]:Math.max(0,CAT.themes.findIndex(t=>t[1]===PACKS[l-N])),first=t=>CAT.levels.findIndex(l=>l[1]===t),count=t=>CAT.levels.filter(l=>l[1]===t).length,num=l=>l-first(themeOf(l))+1;
-const place=l=>S&&S.solo?D.names[S.solo.level]:l<N?`${CAT.themes[themeOf(l)][0]}, level ${num(l)}`:`${CAT.themes[themeOf(l)][1]}, shuffled`,lname=l=>S&&S.solo&&l>=N?D.names[S.solo.level]:l<N?CAT.levels[l][0]:'Shuffle';
+const place=l=>S&&S.solo?D.names[S.solo.level]:l<N?`${CAT.themes[themeOf(l)][0]}, ${CAT.levels[l][0]}`:'All categories, mixed',lname=l=>S&&S.solo&&l>=N?D.names[S.solo.level]:l<N?CAT.levels[l][0]:'Mix';
 const palOf=l=>themeOf(l);
 function setPal(k){const P=PAL[k],r=document.documentElement.style;['--bg','--on','--pop','--pon','--pit'].forEach((n,i)=>r.setProperty(n,P[i]));$('meta[name=theme-color]').content=P[0]}
 function paint(l,q=0){const k=palOf(l,q);setPal(k);animate($('#scene'),themeOf(l),k,true)}
@@ -2719,7 +2721,7 @@ function home(msg=''){
   <section class="bx off1" style="--w:3;--s:7"><div class="same" aria-hidden="true"><i>Samosa</i><i>Samosa</i></div><h3>Same answer? Split it</h3><p class="dim">Say what your friend said and you both get half.</p></section>
   <section class="bx" style="--w:3"><div class="ballots" aria-hidden="true">${['Common','Uncommon','Rare','Not an answer'].map((x,k)=>`<i style="--i:${k};font-style:normal">${x}</i>`).join('')}</div><h3>Rejected? Call a vote</h3><p class="dim">Your friends decide in secret how rare it was, or if it counts at all.</p></section>
   </div>
-  <section class="sec in" id="themes"><h2>${CAT.levels.length*10} questions,<br><span class="lt">${CAT.themes.length} themes</span></h2><div class="index">${CAT.themes.map((x,t)=>strip(t,'div','',`<small class="no">${x[1]}</small>`)).join('')}</div></section><div style="height:clamp(64px,8vw,112px)"></div></div>`;setPal(0);wake();alive();
+  <section class="sec in" id="themes"><h2>${CAT.levels.length*10} questions,<br><span class="lt">${CAT.themes.length} categories</span></h2><div class="index">${CAT.themes.map((x,t)=>strip(t,'div','','')).join('')}</div></section><div style="height:clamp(64px,8vw,112px)"></div></div>`;setPal(0);wake();alive();
   $('#dgs').textContent=(k=>k?k+(k>1?' days':' day'):'Solo')(streak());$('#dgo').onclick=e=>{e.preventDefault();history.pushState(null,'','/daily');daily()};
   const nm=()=>{const n=$('#n').value.trim();mem.set('name',n||null);return n||randName()},say=t=>$('#hm').textContent=t;
   $('#dice').onclick=()=>{$('#n').value=randName();beep(500,.08,.05,800)};
@@ -2771,7 +2773,7 @@ const askAgain=()=>{sure=true;if(S.phase!=='end')call({do:'pause'});holdUI()};
 $('#rs').onclick=()=>{sure=false;holdUI();call({do:'resume'})};$('#rl').onclick=()=>{if(sure){sure=false;call({do:'restart',level:S.level})}else askAgain()};$('#qt').onclick=()=>call({do:'quit',level:S.level});
 const spk=()=>`<button class="b" id="mu" aria-label="${mute?'Turn sound on':'Turn sound off'}" style="padding:0 12px"><svg width="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>${mute?'<path d="m17 9 5 6m0-6-5 6"/>':'<path d="M17 8.500a5 5 0 0 1 0 7M19.500 5.500a9 9 0 0 1 0 13"/>'}</svg></button>`;
 function bar(){const playing=['count','ask','reveal'].includes(S.phase),T=!!(S.test||S.solo&&S.solo.test),k=[playing,boss(),S.level,mute,T].join();if($('#bar').dataset.k===k&&$('#bar').children.length)return;$('#bar').dataset.k=k;
-  $('#bar').innerHTML=playing?`<span class="t">${place(S.level)}</span>${spk()}${T?'<button class="b" id="tst">Test</button>':''}${S.solo?'<button class="b" id="bye">Leave</button>':boss()&&!T?'<button class="b" id="re">Restart</button><button class="b" id="pz">Pause</button>':''}`:`${logo()}${spk()}${T?'<button class="b" id="tst">Test</button>':'<button class="b" id="bye">Leave</button>'}`;
+  $('#bar').innerHTML=playing?`<span class="t">${place(S.level).split(", ").map(x=>`<span style="white-space:nowrap">${x}</span>`).join(", ")}</span>${spk()}${T?'<button class="b" id="tst">Test</button>':''}${S.solo?'<button class="b" id="bye">Leave</button>':boss()&&!T?'<button class="b" id="re">Restart</button><button class="b" id="pz">Pause</button>':''}`:`${logo()}${spk()}${T?'<button class="b" id="tst">Test</button>':'<button class="b" id="bye">Leave</button>'}`;
   $('#mu').onclick=()=>{mute=!mute;mem.set('mute',mute?'1':'0');bar();beep(600)};
   if($('#tst'))$('#tst').onclick=testSheet;
   if($('#pz')){$('#pz').onclick=()=>call({do:'pause'});$('#re').onclick=askAgain}
@@ -2793,14 +2795,14 @@ function draw(){
     $('#v').offsetWidth;wake()}
   if(S.phase==='reveal'&&$('#rdy')&&me().ready){$('#rdy').disabled=true;$('#rdy').firstChild.textContent='Waiting for the others '}
   requestAnimationFrame(()=>requestAnimationFrame(()=>S&&live()))}
-const done=()=>{try{return JSON.parse(mem.get('done3')||'[]')}catch(e){return[]}};
+const done=()=>{try{return JSON.parse(mem.get('done4')||'[]')}catch(e){return[]}};
 let mine=null; // the host's own choice, ahead of the server's echo
 const pickL=()=>boss()&&mine!=null?mine:S.pick;
 function setPick(l){const was=new Set([...$$('.strip[aria-pressed=true]')].map(e=>e.dataset.t));mine=l;key='';call({do:'pick',level:l});draw();const t=themeOf(l);if(!was.has(String(t))&&!RM){const f=[...$$('.strip[data-t]')];f.forEach(e=>{e.style.transition='none';e.setAttribute('aria-pressed',was.has(e.dataset.t))});void $('#v').offsetWidth;f.forEach(e=>{e.style.transition='';e.setAttribute('aria-pressed',e.dataset.t===String(t))});beep(330,.12,.05,620)}}
 function qr(u=link()){try{const q=qrcode(0,'M');q.addData(u);q.make();return q.createSvgTag({cellSize:4,margin:0,scalable:true}).replace(/fill="black"/g,'fill="currentColor"').replace(/fill="white"/g,'fill="none"')}catch(e){return ''}}
 function chooser(){const l=pickL(),t=themeOf(l),d=new Set([...done(),...S.played]),b=boss(),ls=CAT.levels.map((x,i)=>i).filter(i=>themeOf(i)===t);
-  if(!b){const h=S.players.find(p=>p.id===S.head);return `<h3 class="pk">${esc(h?h.name:'The host')} is choosing</h3><div class="strips">${strip(t,'div','data-on')}</div><div class="lv n${ls.length}">${ls.map(i=>`<div class="${i===l?'on':''}">${esc(lname(i))}<small>Level ${num(i)}, 10 questions</small></div>`).join('')}</div>`}
-  return [...PACKS].sort((a,b)=>(b==='Movies')-(a==='Movies')).map(p=>`<h3 class="pk">${p}</h3><div class="strips">${CAT.themes.map((x,i)=>x[1]===p?strip(i,'button',`type="button" data-t="${i}" aria-pressed="${i===t}"`):'').join('')}</div>`).join('')+`<h3 class="pk">Level</h3><div class="lv n${ls.length}">${ls.map(i=>`<button type="button" data-l="${i}" aria-label="Level ${num(i)}: ${esc(lname(i))}${d.has(i)?', played':''}" aria-pressed="${i===l}">${esc(lname(i))}<small>Level ${num(i)}, ${d.has(i)?'played':'10 questions'}</small></button>`).join('')}</div><button class="b" id="shuf">Shuffle all of ${CAT.themes[t][1]}</button>`}
+  if(!b){const h=S.players.find(p=>p.id===S.head);return `<h3 class="pk">${esc(h?h.name:'The host')} is choosing</h3><div class="strips">${strip(t,'div','data-on')}</div><div class="lv n${ls.length}">${ls.map(i=>`<div class="${i===l?'on':''}">${esc(lname(i))}<small>10 questions</small></div>`).join('')}</div>`}
+  return PACKS.map(p=>`<h3 class="pk">Pick a category</h3><div class="strips">${CAT.themes.map((x,i)=>x[1]===p?strip(i,'button',`type="button" data-t="${i}" aria-pressed="${i===t}"`):'').join('')}</div>`).join('')+`<h3 class="pk">Level</h3><div class="lv n${ls.length}">${ls.map(i=>`<button type="button" data-l="${i}" aria-label="${esc(lname(i))}${d.has(i)?', played':''}" aria-pressed="${i===l}">${esc(lname(i))}<small>${d.has(i)?'Played':'10 questions'}</small></button>`).join('')}</div><button class="b" id="shuf">Mix all ${CAT.themes.length} categories</button>`}
 function bindChooser(){
   const go=l=>call({do:'start',level:l,played:done()});
   $$('[data-t]').forEach(b=>b.onclick=()=>{const t=+b.dataset.t,d=new Set([...done(),...S.played]),ls=CAT.levels.map((x,i)=>i).filter(i=>themeOf(i)===t);setPick(ls.find(i=>!d.has(i))??ls[0]);$(`[data-t="${t}"]`)?.focus({preventScroll:true})});
@@ -2809,7 +2811,7 @@ function bindChooser(){
   if($('#go'))$('#go').onclick=()=>go(pickL())}
 async function send(text,url){try{if(navigator.share&&matchMedia('(pointer:coarse)').matches)return await navigator.share({text,url})}catch(e){if(e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(text+' '+url);toast('Copied. Paste it to your friends.',2500)}catch(e){prompt('Copy this link',url)}}
-const startLabel=()=>`Start: ${lname(pickL())}`;
+const startLabel=()=>`Start: ${place(pickL())}`;
 let heroT=-1,known=new Set(),codeAt='';
 function lobby(){
   const free=S.max-S.players.length;{const t=themeOf(pickL()),n=t!==heroT;heroT=t;hero(`<h2 class="big ${n?'go':''}">${CAT.themes[t][0]}</h2>`);wide($('#hh h2'),innerWidth<900?170:300)}
@@ -2821,7 +2823,7 @@ function lobby(){
   $('#inv1').onclick=()=>send('Play {{NAME}} with me. Room '+S.room+':',link());
   $$('[data-kick]').forEach(b=>b.onclick=()=>{const p=S.players.find(x=>x.id===b.dataset.kick);if(p&&confirm(`Remove ${p.name} from the room?`))call({do:'kick',id:p.id})});
   bindChooser()}
-function cdown(){mine=null;Object.keys(bars).forEach(k=>S.players.some(p=>p.id===k)||delete bars[k]);if(!S.q)for(const k in bars)bars[k]=0;hero(`<div id="cd" class="cd" role="timer"></div>`);$('#v').innerHTML=`<h2 style="font-size:clamp(44px,12vw,84px)">${kin(S.q?'Question '+(S.q+1):(S.n||10)+' questions',200)}</h2><p class="dim" style="margin-top:10px;font-size:21px">${esc(lname(S.level))}</p><div class="g"></div>${lanes()}`}
+function cdown(){mine=null;Object.keys(bars).forEach(k=>S.players.some(p=>p.id===k)||delete bars[k]);if(!S.q)for(const k in bars)bars[k]=0;hero(`<div id="cd" class="cd" role="timer"></div>`);$('#v').innerHTML=`<h2 style="font-size:clamp(44px,12vw,84px)">${kin(S.q?'Question '+(S.q+1):(S.n||10)+' questions',200)}</h2><p class="dim" style="margin-top:10px;font-size:21px">${esc(place(S.level))}</p><div class="g"></div>${lanes()}`}
 const bigQ=()=>fit($('#hh h2'),innerWidth<900?44:84,24,innerWidth<900?Math.max(92,innerHeight*.18):innerHeight*.45);let asked='',lockId='';
 function ask(){const m=me(),id=S.level+'.'+S.q;if(asked!==id||!$('#hh h2')){asked=id;hero(`<h2>${kin(S.prompt,120)}</h2>${S.hint?`<p>${esc(S.hint)}</p>`:''}`);bigQ()}
   $('#v').innerHTML=`<div id="ask" style="display:contents">${S.solo?'':`<div class="row" id="ck"><div class="clock"><b>${EYE}</b></div><span id="sec"></span></div>`}
@@ -2857,14 +2859,14 @@ const podium=k=>{const r=rank(k).slice(0,5),m=Math.max(1,r[0][k]);if(r.length>2)
 const party=()=>{[0,350,800].forEach((x,i)=>setTimeout(()=>S&&burst(innerWidth*[.3,.7,.5][i],innerHeight*.55,70,['#FF6A1F'].concat('#F4F3F0','#A9ABB1'),1.3),700+x))};
 const cheer=()=>[0,120,240,420].forEach((x,i)=>setTimeout(()=>beep([392,494,587,784][i],.22,.06),x));
 let partied='',winKey='';
-function end(){const id=S.room+S.level+S.players.map(p=>p.total).join();if(S.level<N)mem.set('done3',JSON.stringify([...new Set([...done(),S.level])]));if(partied!==id){partied=id;mine=null;cheer();party()}
+function end(){const id=S.room+S.level+S.players.map(p=>p.total).join();if(S.level<N)mem.set('done4',JSON.stringify([...new Set([...done(),S.level])]));if(partied!==id){partied=id;mine=null;cheer();party()}
   const next=(()=>{if(!boss()||mine!=null)return;const d=new Set([...done(),...S.played]),t=themeOf(S.level),ls=CAT.levels.map((x,i)=>i);mine=ls.find(i=>themeOf(i)===t&&!d.has(i))??ls.find(i=>!d.has(i))??0;if(mine!==S.pick)call({do:'pick',level:mine})})();
   if(!$('.end .win')||winKey!==id){winKey=id;hero(`<p>${place(S.level)}</p><h2 class="win">${kin(winners('score'),200)}</h2>${podium('score')}`);fit($('#hh h2'),innerWidth<900?84:140,36,innerHeight*(innerWidth<900?.2:.32))}
   $('#v').innerHTML=`<div class="bx"><table><tr><th>Player</th><th>This level</th><th>Overall</th></tr>${rank('score').map(p=>`<tr style="${col(p)}"><td>${esc(p.name)}</td><td><b>${p.score}</b></td><td>${p.total}</td></tr>`).join('')}</table>
   <details><summary>See every answer</summary>${S.log.map((l,i)=>`<div class="rec"><p>${i+1}. ${esc(l.q)}</p>${S.players.map(p=>{const a=l.a[p.id];return `<span style="${col(p)}">${esc(p.name)}: ${a&&a[0]?esc(a[0])+' +'+a[1]:'none'}</span>`}).join('')}</div>`).join('')}</details></div>
   <div class="row wrap" style="margin-top:16px"><button class="b s" id="brag">Share the result</button>${boss()?'<button class="b s" id="redo">Restart this level</button><button class="b s" id="fin">Final scores</button>':''}</div>
   <div class="bx" style="margin-top:16px">${chooser()}</div><div class="act">${boss()?`<button class="b y g" id="go">${esc(startLabel())}</button>`:'<p class="dim" style="padding:12px 0">The host picks the next level.</p>'}</div>`;
-  $('#brag').onclick=()=>{const w=rank('score')[0];send(`${w.name} got ${w.score} on ${lname(S.level)} in {{NAME}}. Beat that:`,LAN||location.origin)};
+  $('#brag').onclick=()=>{const w=rank('score')[0];send(`${w.name} got ${w.score} on ${place(S.level)} in {{NAME}}. Beat that:`,LAN||location.origin)};
   if($('#redo'))$('#redo').onclick=askAgain;if($('#fin'))$('#fin').onclick=()=>call({do:'final'});bindChooser()}
 function final(){const id=S.room+S.players.map(p=>p.total).join();$('#game').classList.add('end');hero(`<p>Final scores</p><h2 class="win">${kin(winners('total'),200)}</h2>${podium('total')}`);fit($('#hh h2'),innerWidth<900?84:140,36,innerHeight*(innerWidth<900?.2:.32));if(partied!=='f'+id){partied='f'+id;cheer();party()}
   $('#v').innerHTML=`<div class="bx"><table><tr><th>Player</th><th>Levels won</th><th>Points</th></tr>${rank('total').map(p=>`<tr style="${col(p)}"><td>${esc(p.name)}</td><td>${p.wins}</td><td><b>${p.total}</b></td></tr>`).join('')}</table></div><div class="act">${boss()?'<button class="b y g" id="again">New game</button>':'<p class="dim" style="padding:12px 0">The host can start a new game.</p>'}</div>`;
@@ -2976,7 +2978,7 @@ let A=null,pickT={level:0,q:0,day:0,dl:0};
 const akey=()=>mem.get('admin')||'',ask1=(op,d={})=>post({do:'admin',op,key:akey(),...d},70000);
 const oops=()=>toast('That didn’t go through. Try again.',2500);
 const opt=(v,t,on)=>`<option value="${v}" ${on?'selected':''}>${esc(t)}</option>`;
-const lvName=(l)=>{const t=CAT.levels[l][1];return CAT.themes[t][0]+(count(t)>1?', part '+num(l):'')};
+const lvName=(l)=>{const t=CAT.levels[l][1];return CAT.themes[t][0]+', '+CAT.levels[l][0]};
 async function admin(){D=null;S=null;room=token=null;clearTimeout(timer);clearInterval(dTimer);clearInterval(payT);shut();if(location.pathname!=='/admin')history.pushState(null,'','/admin');
   const h=location.hash.match(/^#k=([\w-]+)$/);if(h){mem.set('admin',h[1]);history.replaceState(null,'','/admin')}
   const gate=t=>{page('own',`${logo()}<div class="bx"><h2>Admin</h2><form class="stack"><input id="ak" type="password" placeholder="Owner key" aria-label="Owner key" autocomplete="current-password"><button class="b go">Open</button><p class="msg" role="alert">${esc(t||'')}</p></form></div>`);once($('.own form'),async()=>{mem.set('admin',$('#ak').value.trim());const j=await ask1('info');if(j.bad){mem.set('admin',null);return j.bad}A=j;adminHome()})};
