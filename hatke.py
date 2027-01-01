@@ -685,21 +685,22 @@ class Room:
         return out
 
 # ---------------------------------------------------------------- THE DAILY QUIZ
-# Same questions for everyone, new at midnight in India. Level 1 is free, the others need a pass.
+# Same questions for everyone, new at midnight in India. The first level is free, the second needs a pass. Past days stay open in the archive.
 # Nothing is stored here: the day decides the questions, and a pass is a signed note kept in the player's browser.
 DAY_ONE = 20818                        # 31 December 2026, counted in days since 1970
-QUIZ_LEVELS, QUIZ_LENGTH = 3, 5
+QUIZ_LEVELS, QUIZ_LENGTH = 2, 5
 PASS_DAYS = 30
 SAFE = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 def india_now(): return time.time() + 19800
 def today(): return int(india_now() // 86400) - DAY_ONE + 1
 
-# The daily quiz has its own questions, in daily.json: a list of days, each with three levels of five, harder level by level.
-# After the last day they come round again in a new mix, each staying in its own level.
+# The daily quiz has its own questions, in daily.json: {"from": first day, "levels": [two names], "days": [[five questions, five questions], ...]}
+# After the last day they come round again in a new mix, each staying in its own level. The archive replays old days, so only ever add days at the end.
+DAILY, DAILY_FROM, QUIZ_NAMES = [], 3, ['Level 1', 'Level 2']         # without the file, the daily quiz uses the party questions
 try:
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'daily.json'), encoding='utf-8') as f: DAILY = json.load(f)
-except (OSError, ValueError): DAILY = []         # without the file, the daily quiz uses the party questions
-DAILY_FROM = 3                         # the first day that uses them (2 January 2027), so no quiz changes while people are playing it
+    if isinstance(DAILY, dict): DAILY_FROM, QUIZ_NAMES, DAILY = DAILY['from'], DAILY['levels'], DAILY['days']
+except (OSError, ValueError): DAILY = []
 
 def own_quiz(day):
     lap, turn = divmod(day - DAILY_FROM, len(DAILY))
@@ -713,11 +714,11 @@ def own_quiz(day):
         out.append(row)
     return out
 
-@functools.lru_cache(maxsize=8)
+@functools.lru_cache(maxsize=64)
 def quiz(day):
     """The questions of one day. The whole stock is used up before anything comes back."""
     if DAILY and day >= DAILY_FROM: return own_quiz(day)
-    per = QUIZ_LEVELS * QUIZ_LENGTH
+    per = 3 * QUIZ_LENGTH                  # these first days had three levels
     levels = [l for l in range(N) if THEMES[LEVELS[l]['set']][1] != 'Movies']      # adding these would reshuffle a lap that has started
     turns = len(levels) * 10 // per
     lap, turn = divmod(day - 1, turns)
@@ -763,13 +764,13 @@ def play_daily(do, d, ip):
     if do == 'day':
         t = india_now()
         until = TILL.valid(d.get('pass'))
-        return dict(day=today(), date=time.strftime('%Y-%m-%d', time.gmtime(t)), left=int(86400 - t % 86400), levels=QUIZ_LEVELS, per=QUIZ_LENGTH, secs=SECONDS,
+        return dict(day=today(), date=time.strftime('%Y-%m-%d', time.gmtime(t)), left=int(86400 - t % 86400), levels=QUIZ_LEVELS, names=QUIZ_NAMES, per=QUIZ_LENGTH, secs=SECONDS,
                     until=until and until - today() + 1, price=TILL.price, days=PASS_DAYS, open=TILL.open)
     boss = bool(d.get('key')) and allow(ip, 'adminkey', 200, 60) and TILL.is_owner(d['key'])
     if do in ('quiz', 'quizans'):
         day, lv = d.get('day'), d.get('level')
-        if type(day) is not int or type(lv) is not int or not (day in (today(), today() - 1) or boss and 0 < day < 9999) or not 0 <= lv < QUIZ_LEVELS: return {'old': 1}
-        if lv and not boss and not TILL.valid(d.get('pass')): return {'lock': 1}
+        if type(day) is not int or type(lv) is not int or not 0 < day <= (9999 if boss else today()) or not 0 <= lv < QUIZ_LEVELS: return {'old': 1}
+        if lv and TILL.open and not boss and not TILL.valid(d.get('pass')): return {'lock': 1}       # both levels are free while payments are off
         refs = quiz(day)[lv]
         if do == 'quiz': return dict(qs=[[question(*r).text, question(*r).hint] for r in refs])
         if not allow(ip, 'quiz', 120, 60): return {'bad': 'Slow down a little.'}
@@ -834,7 +835,7 @@ def play_admin(d, ip):
         if not allow(ip, 'adminbad', 10, 300): return {'bad': 'Too many tries. Wait a few minutes.'}
         return {'bad': 'That key isn’t right.' if len(TILL.owner) >= 12 else 'Set OWNER_KEY on Render first (12 letters or more).'}
     op, lv, q = d.get('op'), d.get('level'), d.get('q')
-    if op == 'info': return dict(day=today(), fresh=DAILY_FROM if DAILY else 0, days=len(DAILY), open=TILL.open, qs=[[x['q'] for x in l['qs']] for l in LEVELS])
+    if op == 'info': return dict(day=today(), fresh=DAILY_FROM if DAILY else 0, days=len(DAILY), names=QUIZ_NAMES, open=TILL.open, qs=[[x['q'] for x in l['qs']] for l in LEVELS])
     if op == 'pass': return dict(ok=TILL.make(TILL.new_code()))
     if op == 'day':
         day = d.get('day')
