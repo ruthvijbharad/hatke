@@ -56,6 +56,55 @@ def points(parts): return 10 + sum(parts)
 HUSH = set('''beef beer wine toddy whisky vodka rum gin tequila mojito alcohol drugs condom tampon sanitarypad sanitarypads adultdiaper pregnancytest
 cigarette cigarettes electroniccigarette cigarettebiscuit sunnyleone hatestory raginimms murder bhang sexes murdrum gun nude beeffry jimmyscocktails'''.split())
 
+# ---------------------------------------------------------------- REAL NAMES
+# Spelling help is for slips. A player who types the right name of a real thing (Bali) must never get another one from the list (Bally).
+# Real names are all the answers of every question, plus words.txt (common English words and names). Two of them only count as the same
+# thing if some question lists them side by side as names of one answer, or if they are in SAME.
+SAME = '''abhijeet abhijit;agarwal aggarwal;akhil akil;airavateshwarartemple airavateswarartemple;amrut amrutha;andreirublev andreyrublev;aneeta aneetta
+anitta;anik anika anikha annika;antony antthony;ashwini ashwiny aswini;asos assos;ayushman ayushmann;badree badri;baleshwar baleswar;bhaagambhaag
+bhagambhag;bhaji bhajji;bobby boby;bulbbul bulbul;chilis chillies;chirava chirawa;chithi chitti chitty;chithra chitra;daniel daniil;denis
+dennis;dhamaal dhamal;dhaniya dhanya;dhruv dhruva druva;ducktape ducttape;falguni phalguni;feni pheni;gathia gathiya;gautam gautham;gecko gekko;ghosal
+ghoshal;glen glenn;godard goddard;gummibears gummybears;haasan hasan hassan;haathi hathi;haleem halim;harsh harsha;jabardasth zabardast;jaggu
+jagu;jansen janssen;jaiprakashnarayan jayprakashnarayan;jayasuriya jayasurya;jhajariya jhajharia;jibhi jibi;johnniewalker johnnywalker;joladaroti
+joladarotti;kaakhakaakha khakhakhakha;kaali kali khali;kaantha kantha;kaathi kaththi;kaaval kaval kawal;kailas kailash;kalakadmundanthurai
+kalakkadmundanthurai;kanada kannada;kanjee kanji;kris krish krrish;kesaribath kesaribhat;khushboo kushboo khushbu;klose klosse;kubera
+kuberaa;kulasekara kulasekhara;laalkaptaan lalkaptaan;labne labneh;lalsalaam lalsalam;lucas lukas;maayabazar mayabazaar;machhlijalkiranihai
+machlijalkiranihai;maddison madison;madhav madhava;maharaj maharaja maharajah;mahavir mahavira;manojtiwari manojtiwary;masood masooda;mathew
+matthew;mathews matthews;meghamalai megamalai;moeen moin;mohamed mohammed mohammad muhammad;muthia muthiya;mynaa mynah myna;nayantara
+nayanthara;neelkamal nilkamal;nithiin nithin nitin;olimpia olympia;palas palash;parvathy parvati parvathi;patani pathani;patranimachhi
+patranimachi;payyannur payyanur;philips phillips;pooree poori puri;pooribhaji puribhaji;poorna purna;pranhita pranitha;prasanth prashanth;raabdi
+rabdi;radhikasarathkumar radikaasarathkumar;rafael raphael;raffi rafi;ragiroti ragirotti;raheem rahim;rajabhoj rajabhoja;rakhee rakhi;ranjeet
+ranjit;rasheed rashid;raval rawal;rhino rino;rian riyan ryan;riaz riyaz;rishab rishabh;roohi ruhi;saamy sammy;sakthi shakti;sambar sambhar;sarbath
+sharbat;scarlet scarlett;selfie selfiee;shaheed shahid;shaitaansingh shaitansingh;shankar shankara;shobana shobhana sobhana;shivaji sivaji;shoghi
+shogi;shriram sriram;siddu sidhu;siena sienna;sofia sophia;sooraj suraj;soori suri;soorma surma;srikanth srikkanth;srinivas srinivasa;sudarshan
+sudharsan;sultanbattery sulthanbathery;suniel sunil;surya suriya;thaali thali;thalaiyattibommai thalayattibommai;thalapathi thalapathy;theratipal
+therattipal;thirunelveli tirunelveli;thimila timila;thyagaraj thyagaraja tyagaraja;ticktock tiktok;vani vanni;varma verma;vishwanath
+viswanath;vishnuvardhan vishnuvardhana;waseem wasim;yadav yadava;zain zayn;zoro zorro;laddu ladoo laddoo;besanladdu besanladoo;coconutladdu
+coconutladoo;churmaladdu churmaladoo;halva halwa;motichoorladdu motichoorladoo;fernandes fernandez;amaravathi amaravati amravati;alisson
+allison;allyson alyson;chakkuli chakuli chakli;kollukattai kolukattai kozhukattai;pathaan pathan;liter litre'''
+NAMES, WORDS, TWINS = {}, frozenset(beside('words.txt').decode().split()), {}      # NAMES: every listed name, and the numbers of the lines it is in
+def learn_names(sets):
+    n = 0
+    for q in sets:
+        for line in q.get('n', ()):
+            n += 1
+            for a in line.split('|'):
+                if 'silent letter' in q['q']: n += 1          # Bridge|Fridge are only grouped there, not the same thing
+                NAMES.setdefault(norm(a), set()).add(n)
+    for i, row in enumerate(SAME.split(';')):
+        for w in row.split(): TWINS[w] = i
+def plain(w):
+    """One form for singular and plural, and for British and American spelling."""
+    w = re.sub('ies$', 'y', w)
+    w = re.sub('ves$', 'f', w)
+    w = re.sub('(es|s|e)$', '', w)
+    return re.sub('i[sz]$', 'iz', re.sub('tr$', 'ter', w.replace('our', 'or').replace('grey', 'gray')))
+def other_thing(w, t):
+    """Is w, as typed, the right name of something else than t?"""
+    if w == t or not (w in NAMES or w in WORDS): return False
+    if plain(w) == plain(t) or (w in TWINS and TWINS[w] == TWINS.get(t)): return False
+    return not NAMES.get(w, set()) & NAMES.get(t, set())
+
 class Question:
     """Answers and lookups for one question, unpacked the first time it is needed."""
     def __init__(self, d):
@@ -109,15 +158,17 @@ class Question:
         w = norm(raw)
         if w in self.no: return None
         if self.theme:
-            tries = [w, re.sub('^(the|a|an|sri|shri|dr)', '', w)] + ([w[:-1]] if w.endswith('s') else [w + 's'])
+            bare = norm(re.sub(r'^\W*(the|a|an|sri|shri|dr)\b\W*', '', str(raw).lower()))
+            if bare == w and w not in NAMES: bare = re.sub('^(the|sri|shri)', '', w)           # "thelionking"
+            tries = [w, bare] + ([w[:-1]] if w.endswith('s') else [w + 's']) + ([w[:-2]] if re.search('(o|x|ch|sh)es$', w) else [])
             for t in tries:
-                if t in self.alias: return self.alias[t], self.parts[self.alias[t]]
-            same = self.sounds().get(self.sound(w), ())        # another spelling of the same name
+                if t in self.alias and not (t != bare and w + ' ' + t in APART): return self.alias[t], self.parts[self.alias[t]]
+            same = {self.alias[t] for t in self.alias if self.sound(t) == self.sound(w) and not other_thing(w, t)} if self.sound(w) in self.sounds() else ()       # another spelling of the same name
             if len(self.sound(w)) > 3 and len(same) == 1:
                 k = next(iter(same))
                 return k, self.parts[k]
             if len(w) >= 6:                                    # one slip of the finger in a longer name
-                close = {self.alias[t] for t in self.alias if abs(len(t) - len(w)) < 2 and distance(w, t, 1) <= 1}
+                close = {self.alias[t] for t in self.alias if abs(len(t) - len(w)) < 2 and distance(w, t, 1) <= 1 and not other_thing(w, t)}
                 if len(close) == 1:
                     k = close.pop()
                     return k, self.parts[k]
@@ -159,7 +210,7 @@ class Question:
             if self.sound(t) == sound: cap = max(cap, 2)
             if cap:
                 d = distance(w, t, cap)
-                if d <= cap: add(t, d)
+                if d <= cap and not other_thing(w, t): add(t, d)
         if not close: return None
         k = min(close, key=lambda k: (close[k], points(self.parts[k])))      # a tie goes to the better-known one
         return k, self.parts[k]
@@ -171,6 +222,7 @@ class Question:
         limit = 1 if len(w) < 7 else 2
         found = {}
         def add(t):
+            if w in NAMES and other_thing(w, t): return
             if abs(len(t) - len(w)) <= limit + 1:
                 d = distance(w, t, limit + 1)
                 if d <= limit or (d <= limit + 1 and len(self.sound(w)) > 3 and self.sound(t) == self.sound(w)):
@@ -194,6 +246,7 @@ class Question:
         return [self.name.get(k, k) for k in best]
 
 
+APART = {'paris pari', 'indus indu', 'laos lao', 'madras madra', 'tunis tuni', 'wells well', 'wales wale', 'adonis adoni', 'mons mon', 'mantis manti', 'paros paro', 'mars mar', 'siris siri', 'loris lori', 'jaws jaw', 'cars car'}      # not a plural
 LETTERS = 'abcdefghijklmnopqrstuvwxyz'
 def typos(w):
     cuts = [(w[:i], w[i:]) for i in range(len(w) + 1)]
@@ -662,7 +715,7 @@ class Room:
                 Q, near, clean = self.Q, self.Q.near(raw), ' '.join(raw.split())
                 if clean and clean not in p['tries'] and len(p['tries']) < 5: p['tries'].append(clean)
                 if Q.rule and not re.search(Q.rule, norm(raw)): return self.turn_down(p, near)
-                if Q.theme and not Q.full and JUDGE.ready() and p['asked'] < 5 and len(norm(raw)) > 1:
+                if Q.theme and not Q.full and norm(raw) not in Q.no and JUDGE.ready() and p['asked'] < 5 and len(norm(raw)) > 1:
                     p['asked'] += 1
                     p['busy'] = True
                     return {'ask': (Q, clean, near, (self.q, self.refs), self.india)}      # asked outside the lock, so nobody waits
@@ -722,6 +775,8 @@ try:
 except (OSError, ValueError): DAILY = []
 try: FIRST_DAY = json.loads(beside('first-day.json'))     # 31 December 2026, kept for the archive: it used party questions that have since been replaced
 except (OSError, ValueError): FIRST_DAY = []
+
+learn_names([q for l in LEVELS for q in l['qs']] + [q for d in DAILY for l in d for q in l] + [q for l in FIRST_DAY for q in l])
 
 def own_quiz(day):
     lap, turn = divmod(day - DAILY_FROM, len(DAILY))
@@ -798,7 +853,7 @@ def answer_alone(refs, d, ip):
     if hit: return dict(name=Q.name.get(hit[0]) or raw.lower(), pts=points(hit[1]), parts=hit[1], tips=tips(points(hit[1]), hit[0]))
     near = Q.near(raw)
     if Q.rule and not re.search(Q.rule, norm(raw)): return {'bad': 'That doesn’t fit. Try another.', 'near': near}
-    if Q.theme and not Q.full and JUDGE.ready() and len(norm(raw)) > 1 and allow(ip, 'quizai', 12, 60):
+    if Q.theme and not Q.full and norm(raw) not in Q.no and JUDGE.ready() and len(norm(raw)) > 1 and allow(ip, 'quizai', 12, 60):
         got = JUDGE.ask(Q, raw, near[0] if near else '', indian(refs[q][0], Q))
         if got and near and got[1] >= .85:
             hit = Q.check(near[0])

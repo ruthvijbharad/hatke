@@ -13,7 +13,7 @@ Online, the same page is at `/admin` and asks for your `OWNER_KEY`.
 
 ## Put it online for good (free, about 10 minutes)
 1. Make a free account on github.com. Click **New repository**, name it `hatke`, click **Create**.
-2. Click **uploading an existing file**. Drag in `hatke.py`, `party.json`, `daily.json`, `first-day.json`, `page.html`, `black-sheep.svg`, `black-sheep.png`, `black-sheep-card.png`, `render.yaml`, `requirements.txt` and `README.md`. Click **Commit changes**.
+2. Click **uploading an existing file**. Drag in `hatke.py`, `party.json`, `daily.json`, `first-day.json`, `words.txt`, `page.html`, `black-sheep.svg`, `black-sheep.png`, `black-sheep-card.png`, `render.yaml`, `requirements.txt` and `README.md`. Click **Commit changes**.
 3. Make a free account on render.com, using **Sign in with GitHub**.
 4. Click **New**, then **Blueprint**, and pick the `hatke` repository.
 5. It asks for `AI_KEY`. Paste your Groq key (or a Jev key). To play without the AI check, type `none`.
