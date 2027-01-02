@@ -781,6 +781,39 @@ class Till:
     def is_owner(self, key): return len(self.owner) >= 12 and hmac.compare_digest(str(key).encode(), self.owner.encode())
 TILL = Till()
 
+def answer_alone(refs, d, ip):
+    """One player, no room: check an answer, or skip."""
+    q, raw = d.get('q'), ' '.join(str(d.get('word', '')).split())[:60]
+    if type(q) is not int or not 0 <= q < len(refs): return {'old': 1}
+    Q = question(*refs[q])
+    if 't' in d and d['t'] != Q.text: return {'old': 1}      # the questions changed while this page was open
+    def tips(best, used=''):
+        pool = [w for w in Q.tips if w != used]
+        good = [w for w in pool if points(Q.parts[w]) > best] or pool
+        return [dict(word=Q.name.get(w, w)) for w in random.sample(good, min(3, len(good)))]
+    if d.get('skip'): return dict(tips=tips(30))
+    if not norm(raw): return {'bad': 'Type an answer first.'}
+    hit = Q.check(raw) or Q.alike(raw)
+    if hit: return dict(name=Q.name.get(hit[0]) or raw.lower(), pts=points(hit[1]), parts=hit[1], tips=tips(points(hit[1]), hit[0]))
+    near = Q.near(raw)
+    if Q.rule and not re.search(Q.rule, norm(raw)): return {'bad': 'That doesn’t fit. Try another.', 'near': near}
+    if Q.theme and not Q.full and JUDGE.ready() and len(norm(raw)) > 1 and allow(ip, 'quizai', 12, 60):
+        got = JUDGE.ask(Q, raw, near[0] if near else '', indian(refs[q][0], Q))
+        if got and near and got[1] >= .85:
+            hit = Q.check(near[0])
+            if hit: return dict(name=Q.name.get(hit[0], near[0]), pts=points(hit[1]), parts=hit[1], tips=tips(points(hit[1]), hit[0]))
+        if got and got[0] >= SURE: return dict(name=raw, pts=points((25, 15)), parts=(25, 15), tips=tips(50))
+    return {'bad': 'Close, but not quite.' if near else 'That’s not right. Try another.' if Q.full else 'That doesn’t fit. Try another.', 'near': near}
+
+def play_theme(do, d, ip):
+    """One level of one theme, played alone."""
+    lv = d.get('level')
+    if type(lv) is not int or not 0 <= lv < N: return {'old': 1}
+    refs = [(lv, i) for i in range(len(LEVELS[lv]['qs']))]
+    if do == 'theme': return dict(qs=[[q['q'], q['hint']] for q in LEVELS[lv]['qs']])
+    if not allow(ip, 'quiz', 120, 60): return {'bad': 'Slow down a little.'}
+    return answer_alone(refs, d, ip)
+
 def play_daily(do, d, ip):
     if d.get('v') != 2 and do in ('day', 'quiz', 'quizans'):        # a tab left open since before the questions changed: its questions no longer match ours
         if do == 'quiz': return {'error': 1}
@@ -799,26 +832,7 @@ def play_daily(do, d, ip):
         refs = quiz(day)[lv]
         if do == 'quiz': return dict(qs=[[question(*r).text, question(*r).hint] for r in refs])
         if not allow(ip, 'quiz', 120, 60): return {'bad': 'Slow down a little.'}
-        q, raw = d.get('q'), ' '.join(str(d.get('word', '')).split())[:60]
-        if type(q) is not int or not 0 <= q < QUIZ_LENGTH: return {'old': 1}
-        Q = question(*refs[q])
-        def tips(best, used=''):
-            pool = [w for w in Q.tips if w != used]
-            good = [w for w in pool if points(Q.parts[w]) > best] or pool
-            return [dict(word=Q.name.get(w, w)) for w in random.sample(good, min(3, len(good)))]
-        if d.get('skip'): return dict(tips=tips(30))
-        if not norm(raw): return {'bad': 'Type an answer first.'}
-        hit = Q.check(raw) or Q.alike(raw)
-        if hit: return dict(name=Q.name.get(hit[0]) or raw.lower(), pts=points(hit[1]), parts=hit[1], tips=tips(points(hit[1]), hit[0]))
-        near = Q.near(raw)
-        if Q.rule and not re.search(Q.rule, norm(raw)): return {'bad': 'That doesn’t fit. Try another.', 'near': near}
-        if Q.theme and not Q.full and JUDGE.ready() and len(norm(raw)) > 1 and allow(ip, 'quizai', 12, 60):
-            got = JUDGE.ask(Q, raw, near[0] if near else '', indian(refs[q][0], Q))
-            if got and near and got[1] >= .85:
-                hit = Q.check(near[0])
-                if hit: return dict(name=Q.name.get(hit[0], near[0]), pts=points(hit[1]), parts=hit[1], tips=tips(points(hit[1]), hit[0]))
-            if got and got[0] >= SURE: return dict(name=raw, pts=points((25, 15)), parts=(25, 15), tips=tips(50))
-        return {'bad': 'Close, but not quite.' if near else 'That’s not right. Try another.' if Q.full else 'That doesn’t fit. Try another.', 'near': near}
+        return answer_alone(refs, d, ip)
     # ---- the pass
     if do == 'buy':
         if not TILL.open: return {'bad': 'Payments aren’t open yet.'}
@@ -984,6 +998,7 @@ class Handler(BaseHTTPRequestHandler):
         do, ip = d.get('do'), (self.headers.get('X-Forwarded-For') or self.client_address[0]).split(',')[0].strip()
         if do == 'admin': return play_admin(d, ip)
         if do in ('day', 'quiz', 'quizans', 'buy', 'paid', 'owner'): return play_daily(do, d, ip)
+        if do in ('theme', 'themeans'): return play_theme(do, d, ip)
         if do == 'demo':
             if not allow(ip, 'demo', 60, 60): return {'bad': 'Slow down a little.'}
             i = d.get('i')
