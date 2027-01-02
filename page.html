@@ -2955,8 +2955,8 @@ function wipe(pal,mid){if(RM||document.hidden||wiping){mid();return}
   whoosh();const end=()=>{W.innerHTML='';wiping=false};
   Promise.race([go(-126,0,'cubic-bezier(.6,0,.1,1)',28,400),new Promise(r=>setTimeout(r,900))]).then(()=>{wiping=false;mid();wiping=true;return Promise.race([go(0,126,'cubic-bezier(.7,0,.2,1)',28,430),new Promise(r=>setTimeout(r,900))])}).then(end,end).then(()=>{if(S&&(token||S.solo))draw()})}
 const themeOf=l=>l<N?CAT.levels[l][1]:Math.max(0,CAT.themes.findIndex(t=>t[1]===PACKS[l-N])),first=t=>CAT.levels.findIndex(l=>l[1]===t),count=t=>CAT.levels.filter(l=>l[1]===t).length,num=l=>l-first(themeOf(l))+1;
-const ALL=CAT.themes.map((x,i)=>i),mixName=m=>!m||m.length===ALL.length?`All ${ALL.length} categories, mixed`:`${m.length} categories, mixed`;
-const place=l=>S&&S.solo?S.solo.name:l<N?`${CAT.themes[themeOf(l)][0]}, ${CAT.levels[l][0]}`:mixName(S&&S.mixed),lname=l=>S&&S.solo&&l>=N?S.solo.name:l<N?CAT.levels[l][0]:'Mix';
+const ALL=CAT.themes.map((x,i)=>i),RNG=CAT.levels.filter(l=>l[1]===0).map((x,i)=>i),mixName=(m,r)=>{const a=(r||RNG).map(i=>i+1);return `${!m||m.length===ALL.length?'All '+ALL.length:m.length} categories, ${a.length===RNG.length?'mixed':a.length<2?'level '+a[0]:'levels '+a.slice(0,-1).join(', ')+' and '+a.at(-1)}`};
+const place=l=>S&&S.solo?S.solo.name:l<N?`${CAT.themes[themeOf(l)][0]}, ${CAT.levels[l][0]}`:mixName(S&&S.mixed,S&&S.runged),lname=l=>S&&S.solo&&l>=N?S.solo.name:l<N?CAT.levels[l][0]:'Mix';
 const palOf=l=>themeOf(l);
 function setPal(k){const P=PAL[k],r=document.documentElement.style;['--bg','--on','--pop','--pon','--pit'].forEach((n,i)=>r.setProperty(n,P[i]));$('meta[name=theme-color]').content=P[0]}
 function paint(l,q=0){const k=palOf(l,q);setPal(k);animate($('#scene'),themeOf(l),k,true)}
@@ -3086,7 +3086,7 @@ const askAgain=()=>{sure=true;if(S.phase!=='end')call({do:'pause'});holdUI()};
 $('#rs').onclick=()=>{sure=false;holdUI();call({do:'resume'})};$('#rl').onclick=()=>{if(sure){sure=false;call({do:'restart',level:S.level})}else askAgain()};$('#qt').onclick=()=>call({do:'quit',level:S.level});
 const spk=()=>`<button class="b" id="mu" aria-label="${mute?'Turn sound on':'Turn sound off'}" style="padding:0 12px"><svg width="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>${mute?'<path d="m17 9 5 6m0-6-5 6"/>':'<path d="M17 8.500a5 5 0 0 1 0 7M19.500 5.500a9 9 0 0 1 0 13"/>'}</svg></button>`;
 function bar(){const playing=['count','ask','reveal'].includes(S.phase),T=!!(S.test||S.solo&&S.solo.test),k=[playing,boss(),S.level,mute,T].join();if($('#bar').dataset.k===k&&$('#bar').children.length)return;$('#bar').dataset.k=k;
-  $('#bar').innerHTML=playing?`<span class="t">${place(S.level).split(", ").map(x=>`<span style="white-space:nowrap">${x}</span>`).join(", ")}</span>${spk()}${T?'<button class="b" id="tst">Test</button>':''}${S.solo?'<button class="b" id="bye">Leave</button>':T?'':(boss()?'<button class="b" id="re">Restart</button>':'')+'<button class="b" id="pz">Pause</button>'}`:`${logo()}${spk()}${T?'<button class="b" id="tst">Test</button>':'<button class="b" id="bye">Leave</button>'}`;
+  $('#bar').innerHTML=playing?`<span class="t">${(S.solo||S.level<N?place(S.level):"Mix, "+mixName(S.mixed,S.runged).split(" categories, ")[1].replace("mixed","all levels")).split(", ").map(x=>`<span style="white-space:nowrap">${x}</span>`).join(", ")}</span>${spk()}${T?'<button class="b" id="tst">Test</button>':''}${S.solo?'<button class="b" id="bye">Leave</button>':T?'':(boss()?'<button class="b" id="re">Restart</button>':'')+'<button class="b" id="pz">Pause</button>'}`:`${logo()}${spk()}${T?'<button class="b" id="tst">Test</button>':'<button class="b" id="bye">Leave</button>'}`;
   $('#mu').onclick=()=>{mute=!mute;mem.set('mute',mute?'1':'0');bar();beep(600)};
   if($('#tst'))$('#tst').onclick=testSheet;
   if($('#pz')){$('#pz').onclick=()=>call({do:'pause'});if($('#re'))$('#re').onclick=askAgain}
@@ -3099,7 +3099,7 @@ function draw(){
   if(shownAt&&at!==shownAt&&!$('#game').hidden){shownAt=at;return wipe(S.phase==='lobby'?palOf(pickL()):palOf(S.level,S.phase==='count'?S.q:10),()=>S&&draw())}
   shownAt=at;show('game');$('#game').className=S.phase;bar();holdUI();{const on=['count','ask','reveal'].includes(S.phase);$('#prog').hidden=!on;$('#prog').style.gridTemplateColumns=`repeat(${S.n||10},1fr)`;if(on){const h=Array.from({length:S.n||10},(_,i)=>`<i class="${i<S.q?'was':i===S.q?'now':''}"></i>`).join('');if($('#prog').innerHTML!==h)$('#prog').innerHTML=h}}
   if(S.phase==='lobby')paint(pickL());else paint(S.level,['end','final'].includes(S.phase)?10:S.q);
-  const names=S.players.map(p=>p.id).join(),k=[S.phase,S.level,S.q,names,boss(),S.phase==='ask'?me().done:'',S.phase==='reveal'?JSON.stringify([S.players.map(p=>[p.tries,p.pts]),S.vote,S.verdict]):'',S.phase==='lobby'||S.phase==='end'?[S.pick,S.mix]:''].join('~');
+  const names=S.players.map(p=>p.id).join(),k=[S.phase,S.level,S.q,names,boss(),S.phase==='ask'?me().done:'',S.phase==='reveal'?JSON.stringify([S.players.map(p=>[p.tries,p.pts]),S.vote,S.verdict]):'',S.phase==='lobby'||S.phase==='end'?[S.pick,S.mix,S.rungs]:''].join('~');
   if(k!==key){
     const same=key.split('~').slice(0,3).join()===k.split('~').slice(0,3).join(),old=$('#w'),keep=same&&S.phase==='ask'&&old?old.value:'';key=k;const y=scrollY;
     ({lobby,count:cdown,ask,reveal,end,final})[S.phase]();
@@ -3112,26 +3112,29 @@ const done=()=>{try{return JSON.parse(mem.get('done4')||'[]')}catch(e){return[]}
 let mine=null; // the host's own choice, ahead of the server's echo
 const pickL=()=>boss()&&mine!=null?mine:S.pick;
 // a mix: the host says how many categories go in, and can swap any of them by tapping
-let myMix=null;const mixL=()=>boss()&&myMix||S.mix||ALL;
-function setMix(m){mine=N;myMix=[...m].sort((a,b)=>a-b);key='';call({do:'pick',level:N,mix:myMix});draw()}
+let myMix=null;let myRng=null;const mixL=()=>boss()&&myMix||S.mix||ALL,rngL=()=>boss()&&myRng||S.rungs||RNG;
+function setMix(m){mine=N;myMix=[...m].sort((a,b)=>a-b);key='';call({do:'pick',level:N,mix:myMix,rungs:rngL()});draw()}
 const mixOf=n=>{const m=[...mixL()],out=ALL.filter(i=>!m.includes(i)),any=l=>l.splice(Math.random()*l.length|0,1)[0];while(m.length>n)any(m);while(m.length<n)m.push(any(out));return m};
 function setPick(l){const was=new Set([...$$('.strip[aria-pressed=true]')].map(e=>e.dataset.t));mine=l;key='';call({do:'pick',level:l});draw();const t=themeOf(l);if(!was.has(String(t))&&!RM){const f=[...$$('.strip[data-t]')];f.forEach(e=>{e.style.transition='none';e.setAttribute('aria-pressed',was.has(e.dataset.t))});void $('#v').offsetWidth;f.forEach(e=>{e.style.transition='';e.setAttribute('aria-pressed',e.dataset.t===String(t))});beep(330,.12,.05,620)}}
 function qr(u=link()){try{const q=qrcode(0,'M');q.addData(u);q.make();return q.createSvgTag({cellSize:4,margin:0,scalable:true}).replace(/fill="black"/g,'fill="currentColor"').replace(/fill="white"/g,'fill="none"')}catch(e){return ''}}
+// the levels a mix draws from: any of them, at least one
+const rngs=(r,b)=>RNG.map(i=>`<${b?`button type="button" data-r="${i}" aria-pressed="${r.includes(i)}"`:`div class="${r.includes(i)?'on':''}"`}>${esc(CAT.levels[lvls(0)[i]][0])}<small>Level ${i+1}</small></${b?'button':'div'}>`).join('');
 function chooser(){const l=pickL(),t=themeOf(l),d=new Set([...done(),...S.played]),b=boss(),ls=CAT.levels.map((x,i)=>i).filter(i=>themeOf(i)===t);
-  if(!b){const h=S.players.find(p=>p.id===S.head);return `<h3 class="pk">${esc(h?h.name:'The host')} is choosing</h3><div class="strips">${(l>=N?mixL():[t]).map(i=>strip(i,'div','data-on')).join('')}</div><div class="lv n${ls.length}">${l>=N?'<div class="on">Mix<small>10 questions</small></div>':ls.map(i=>`<div class="${i===l?'on':''}">${esc(lname(i))}<small>10 questions</small></div>`).join('')}</div>`}
+  if(!b){const h=S.players.find(p=>p.id===S.head);return `<h3 class="pk">${esc(h?h.name:'The host')} is choosing</h3><div class="strips">${(l>=N?mixL():[t]).map(i=>strip(i,'div','data-on')).join('')}</div><div class="lv n${l>=N?RNG.length:ls.length}">${l>=N?rngs(rngL(),false):ls.map(i=>`<div class="${i===l?'on':''}">${esc(lname(i))}<small>10 questions</small></div>`).join('')}</div>`}
   const mix=l>=N,m=mixL(),tab=(id,on,t)=>`<button type="button" id="${id}" aria-pressed="${on}">${t}</button>`;
-  return `<h3 class="pk">What are you playing?</h3><div class="lv n2 tabs">${tab('one',!mix,'One category')}${tab('mix',mix,'Mix categories')}</div>${mix?`<h3 class="pk">How many?</h3><div class="lv many">${ALL.slice(1).map(i=>`<button type="button" data-n="${i+1}" aria-label="Mix ${i+1} categories" aria-pressed="${m.length===i+1}">${i+1}</button>`).join('')}</div><p class="dim" style="margin-top:12px">Tap a category to add it or take it out.</p>`:''}<div class="strips pickr">${ALL.map(i=>strip(i,'button',`type="button" data-t="${i}" aria-pressed="${mix?m.includes(i):i===t}"`)).join('')}</div>${mix?'':`<h3 class="pk">Level</h3><div class="lv n${ls.length}">${ls.map(i=>`<button type="button" data-l="${i}" aria-label="${esc(lname(i))}${d.has(i)?', played':''}" aria-pressed="${i===l}">${esc(lname(i))}<small>${d.has(i)?'Played':'10 questions'}</small></button>`).join('')}</div>`}`}
+  return `<h3 class="pk">What are you playing?</h3><div class="lv n2 tabs">${tab('one',!mix,'One category')}${tab('mix',mix,'Mix categories')}</div>${mix?`<h3 class="pk">How many?</h3><div class="lv many">${ALL.slice(1).map(i=>`<button type="button" data-n="${i+1}" aria-label="Mix ${i+1} categories" aria-pressed="${m.length===i+1}">${i+1}</button>`).join('')}</div><p class="dim" style="margin-top:12px">Tap a category to add it or take it out.</p>`:''}<div class="strips pickr">${ALL.map(i=>strip(i,'button',`type="button" data-t="${i}" aria-pressed="${mix?m.includes(i):i===t}"`)).join('')}</div>${mix?`<h3 class="pk">Which levels?</h3><div class="lv n${RNG.length}">${rngs(rngL(),true)}</div><p class="dim">Tap a level to add it or take it out.</p>`:`<h3 class="pk">Level</h3><div class="lv n${ls.length}">${ls.map(i=>`<button type="button" data-l="${i}" aria-label="${esc(lname(i))}${d.has(i)?', played':''}" aria-pressed="${i===l}">${esc(lname(i))}<small>${d.has(i)?'Played':'10 questions'}</small></button>`).join('')}</div>`}`}
 function bindChooser(){
-  const go=l=>call({do:'start',level:l,played:done(),...(l>=N?{mix:mixL()}:{})}),foc=q=>$(q)?.focus({preventScroll:true});
+  const go=l=>call({do:'start',level:l,played:done(),...(l>=N?{mix:mixL(),rungs:rngL()}:{})}),foc=q=>$(q)?.focus({preventScroll:true});
   if($('#mix'))$('#mix').onclick=()=>{if(pickL()<N)setMix(myMix||(mixL().length<ALL.length?mixL():mixOf(4)));foc('#mix')};
   if($('#one'))$('#one').onclick=()=>{if(pickL()>=N){const d=new Set([...done(),...S.played]);setPick(Math.max(0,CAT.levels.findIndex((x,i)=>!d.has(i))))}foc('#one')};
+  $$('[data-r]').forEach(b=>b.onclick=()=>{const i=+b.dataset.r,r=rngL(),has=r.includes(i);if(has&&r.length<2)return toast('Keep at least one level.',2500);myRng=has?r.filter(x=>x!==i):[...r,i].sort();beep(330,.12,.05,620);setMix(mixL());foc(`[data-r="${i}"]`)});
   $$('[data-n]').forEach(b=>b.onclick=()=>{setMix(mixOf(+b.dataset.n));beep(330,.12,.05,620);foc(`[data-n="${b.dataset.n}"]`)});
   $$('[data-t]').forEach(b=>b.onclick=()=>{const t=+b.dataset.t;if(pickL()>=N){const m=mixL(),has=m.includes(t);if(has&&m.length<3)return toast('A mix needs at least two categories.',2500);setMix(has?m.filter(x=>x!==t):[...m,t]);return foc(`[data-t="${t}"]`)}const d=new Set([...done(),...S.played]),ls=CAT.levels.map((x,i)=>i).filter(i=>themeOf(i)===t);setPick(ls.find(i=>!d.has(i))??ls[0]);$(`[data-t="${t}"]`)?.focus({preventScroll:true})});
   $$('[data-l]').forEach(b=>b.onclick=()=>{const l=+b.dataset.l;setPick(l);$(`[data-l="${l}"]`)?.focus({preventScroll:true})});
   if($('#go'))$('#go').onclick=()=>go(pickL())}
 async function send(text,url){try{if(navigator.share&&matchMedia('(pointer:coarse)').matches)return await navigator.share({text,url})}catch(e){if(e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(text+' '+url);toast('Copied. Paste it to your friends.',2500)}catch(e){prompt('Copy this link',url)}}
-const startLabel=()=>`Start: ${pickL()>=N?mixName(mixL()):place(pickL())}`;
+const startLabel=()=>`Start: ${pickL()>=N?mixName(mixL(),rngL()):place(pickL())}`;
 let heroT=-1,known=new Set(),codeAt='';
 function lobby(){
   const free=S.max-S.players.length;{const t=pickL()>=N?-2:themeOf(pickL()),n=t!==heroT;heroT=t;hero(`<h2 class="big ${n?'go':''}">${t<0?'Mix':CAT.themes[t][0]}</h2>`);wide($('#hh h2'),innerWidth<900?170:300)}
@@ -3180,7 +3183,7 @@ const party=()=>{[0,350,800].forEach((x,i)=>setTimeout(()=>S&&burst(innerWidth*[
 const cheer=()=>[0,120,240,420].forEach((x,i)=>setTimeout(()=>beep([392,494,587,784][i],.22,.06),x));
 let partied='',winKey='';
 function end(){const id=S.room+S.level+S.players.map(p=>p.total).join();if(S.level<N)mem.set('done4',JSON.stringify([...new Set([...done(),S.level])]));if(partied!==id){partied=id;mine=null;cheer();party()}
-  const next=(()=>{if(!boss()||mine!=null)return;if(S.level>=N){mine=N;if(S.pick<N)call({do:'pick',level:N,mix:mixL()});return}const d=new Set([...done(),...S.played]),t=themeOf(S.level),ls=CAT.levels.map((x,i)=>i);mine=ls.find(i=>themeOf(i)===t&&!d.has(i))??ls.find(i=>!d.has(i))??0;if(mine!==S.pick)call({do:'pick',level:mine})})();
+  const next=(()=>{if(!boss()||mine!=null)return;if(S.level>=N){mine=N;if(S.pick<N)call({do:'pick',level:N,mix:mixL(),rungs:rngL()});return}const d=new Set([...done(),...S.played]),t=themeOf(S.level),ls=CAT.levels.map((x,i)=>i);mine=ls.find(i=>themeOf(i)===t&&!d.has(i))??ls.find(i=>!d.has(i))??0;if(mine!==S.pick)call({do:'pick',level:mine})})();
   if(!$('.end .win')||winKey!==id){winKey=id;hero(`<p>${place(S.level)}</p><h2 class="win">${kin(winners('score'),200)}</h2>${podium('score')}`);fit($('#hh h2'),innerWidth<900?84:140,36,innerHeight*(innerWidth<900?.2:.32))}
   $('#v').innerHTML=`<div class="bx"><table><tr><th>Player</th><th>This level</th><th>Overall</th></tr>${rank('score').map(p=>`<tr style="${col(p)}"><td>${esc(p.name)}</td><td><b>${p.score}</b></td><td>${p.total}</td></tr>`).join('')}</table>
   <details><summary>See every answer</summary>${S.log.map((l,i)=>`<div class="rec"><p>${i+1}. ${esc(l.q)}</p>${S.players.map(p=>{const a=l.a[p.id];return `<span style="${col(p)}">${esc(p.name)}: ${a&&a[0]?esc(a[0])+' +'+a[1]:'none'}</span>`}).join('')}</div>`).join('')}</details></div>
