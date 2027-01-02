@@ -387,6 +387,7 @@ class Room:
         self.players, self.out = [], set()
         self.level = self.q = 0
         self.pick, self.played, self.seen = 0, [], []
+        self.mix = self.mixed = list(range(T))     # the themes picked for a mix, and the ones in the game being played
         self.extra = {}         # answers this room voted in or the judge approved: {question: {key: name}}
         self.phase, self.ends, self.paused = 'lobby', None, None
         self.vote = self.verdict = None
@@ -425,15 +426,24 @@ class Room:
         return p, None
 
     def choose(self, level):
-        """The ten questions of a level. Levels N and up shuffle a pack, unseen questions first."""
+        """The ten questions of a level. Level N is a mix of the themes the host picked, unseen questions first."""
         if level < N: return [(level, i) for i in range(10)]
-        pack = PACKS[level - N]
-        pool = [(l, i) for l in range(N) if THEMES[LEVELS[l]['set']][1] == pack for i in range(10)]
-        random.shuffle(pool)
-        return sorted(pool, key=lambda r: self.seen.index(r) + 1 if r in self.seen else 0)[:10]
+        themes, out = random.sample(self.mix, len(self.mix)), []
+        pools = {t: [(l, i) for l in range(N) if LEVELS[l]['set'] == t for i in range(10)] for t in themes}
+        for p in pools.values():
+            random.shuffle(p)
+            p.sort(key=lambda r: self.seen.index(r) + 1 if r in self.seen else 0)
+        for n in range(10): out.append(pools[themes[n % len(themes)]].pop(0))      # every theme gets its share
+        return random.sample(out, 10)
+
+    def mix_in(self, m):
+        """The themes the host wants mixed: at least two."""
+        m = sorted({t for t in m if type(t) is int and 0 <= t < T}) if isinstance(m, list) else []
+        if len(m) > 1: self.mix = m
 
     def start(self, level, refs=None):
         self.level, self.q, self.log, self.refs = level, -1, [], refs or self.choose(level)
+        if not refs: self.mixed = self.mix
         for p in self.players: p['score'] = 0
         self.next_q()
 
@@ -620,6 +630,7 @@ class Room:
             return {}
         if a == 'pick' and boss and isinstance(d.get('level'), int) and 0 <= d['level'] < N + len(PACKS):
             self.pick = d['level']
+            self.mix_in(d.get('mix'))
             return {}
         if a in ('restart', 'quit') and self.phase in ('count', 'ask', 'reveal', 'end') and d.get('level') == self.level:
             if not boss: return {}
@@ -639,7 +650,9 @@ class Room:
             lv = d.get('level')
             for l in (d.get('played') or [])[:N] if isinstance(d.get('played'), list) else []:      # levels this host finished in other rooms
                 if isinstance(l, int) and 0 <= l < N: self.seen += [r for r in ((l, i) for i in range(10)) if r not in self.seen]
-            if isinstance(lv, int) and 0 <= lv < N + len(PACKS): self.start(lv)
+            if isinstance(lv, int) and 0 <= lv < N + len(PACKS):
+                self.mix_in(d.get('mix'))
+                self.start(lv)
         elif a == 'answer' and self.phase == 'ask' and d.get('q') == self.q and d.get('level') == self.level and not p['answer'] and not p['busy']:
             raw = str(d.get('word', ''))[:60]
             if not norm(raw): return {'bad': 'Type an answer first.'}
@@ -674,7 +687,7 @@ class Room:
 
     def view(self, me):
         show, head, now = self.phase in ('reveal', 'end', 'final'), self.head(), time.monotonic()
-        out = dict(room=self.code, phase=self.phase, head=head and head['id'], paused=self.paused is not None, level=self.level, q=self.q, pick=self.pick, played=self.played, max=MAX_PLAYERS,
+        out = dict(room=self.code, phase=self.phase, head=head and head['id'], paused=self.paused is not None, level=self.level, q=self.q, pick=self.pick, mix=self.mix, mixed=self.mixed, played=self.played, max=MAX_PLAYERS,
                    left=max(0, round(self.ends - now, 2)) if self.ends else self.paused, secs=SECONDS, me=me['id'], **(dict(test=dict(freeze=self.freeze)) if self.test else {}),
                    players=[dict(id=p['id'], name=p['name'], color=p['color'], score=p['score'], total=p['total'], wins=p['wins'], on=self.online(p), done=bool(p['answer']), ready=p['ready'],
                                  **(dict(say=p['say'][:2]) if p['say'] and now - p['say'][2] < 3 else {}),
