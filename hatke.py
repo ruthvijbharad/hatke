@@ -355,7 +355,10 @@ class Judge:
         try:
             names = list(Q.name.values())
             like = difflib.get_close_matches(answer, names[:400], 4, .5)
-            state = dict(question=Q.text, note=Q.hint, answer=answer, accepted_examples=names[:8] + like, wikipedia=self.look_up(answer, india))
+            note = Q.hint
+            if re.search(r'\b(brand|app|website|company|shop|chain)\b', Q.text):      # no list holds them all
+                note = (note + ' ' if note else '') + 'Small, new and online-only names count too, if they are real and meet every part of the question.'
+            state = dict(question=Q.text, note=note, answer=answer, accepted_examples=names[:8] + like, wikipedia=self.look_up(answer, india))
             if close: state['listed'] = close
             got = self.groq(state) if self.kind == 'groq' else self.jev(state)
         except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, IndexError) as e:
@@ -636,10 +639,11 @@ class Room:
                 self.next_q()
                 self.go('count', 3.2) if to == 'count' else self.go('ask', SECONDS)
 
-    def turn_down(self, p, near):
+    def turn_down(self, p, near, said='That doesn’t fit. Try another'):
         if p['helps'] >= 3: near = []          # three per question, so it can't be used to fish
         if near: p['helps'] += 1
-        return {'bad': 'Close, but not quite.' if near else 'That’s not right. Try another.' if self.Q.full else 'That doesn’t fit. Try another.', 'near': near}
+        vote = not self.Q.full and any(o is not p and self.online(o) for o in self.players)
+        return {'bad': 'Close, but not quite.' if near else 'That’s not right. Try another.' if self.Q.full else said + (', or ask for a vote when time’s up.' if vote else '.'), 'near': near}
 
     def accept(self, p, hit, raw):
         Q = self.Q
@@ -660,7 +664,8 @@ class Room:
                 if clean in p['tries']: p['tries'].remove(clean)
                 self.accept(p, hit, near[0])
                 return {}
-        if not got or got[0] < SURE: return self.turn_down(p, near)
+        if not got: return self.turn_down(p, near, 'We couldn’t check that one. Try another')
+        if got[0] < SURE: return self.turn_down(p, near)
         self.learn(clean)
         if clean in p['tries']: p['tries'].remove(clean)
         self.accept(p, (norm(clean), (25, 15)), clean)
@@ -858,6 +863,7 @@ def answer_alone(refs, d, ip):
         if got and near and got[1] >= .85:
             hit = Q.check(near[0])
             if hit: return dict(name=Q.name.get(hit[0], near[0]), pts=points(hit[1]), parts=hit[1], tips=tips(points(hit[1]), hit[0]))
+        if not got and not near: return {'bad': 'We couldn’t check that one. Try another.'}
         if got and got[0] >= SURE: return dict(name=raw, pts=points((25, 15)), parts=(25, 15), tips=tips(50))
     return {'bad': 'Close, but not quite.' if near else 'That’s not right. Try another.' if Q.full else 'That doesn’t fit. Try another.', 'near': near}
 
