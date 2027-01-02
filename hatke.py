@@ -389,7 +389,7 @@ class Room:
         self.pick, self.played, self.seen = 0, [], []
         self.mix = self.mixed = list(range(T))     # the themes picked for a mix, and the ones in the game being played
         self.extra = {}         # answers this room voted in or the judge approved: {question: {key: name}}
-        self.phase, self.ends, self.paused = 'lobby', None, None
+        self.phase, self.ends, self.paused, self.pauser = 'lobby', None, None, None     # pauser: the id of whoever paused
         self.vote = self.verdict = None
         self.log, self.tips, self.refs, self.says = [], [], [], 0
         self.test = self.freeze = False         # only the admin page makes test rooms
@@ -400,10 +400,12 @@ class Room:
         """The host: whoever has been here longest. If they drop off, the next player online covers."""
         return next((p for p in self.players if self.online(p)), None)
 
-    def pause(self, on):
+    def pause(self, p, on):
+        """Anyone can pause. Only the player who paused, or the host, can resume."""
         if on and self.paused is None and self.ends and self.phase in ('count', 'ask', 'reveal'):
             self.paused, self.ends = max(0.5, self.ends - time.monotonic()), None
-        elif not on and self.paused is not None:
+            self.pauser = p['id']
+        elif not on and self.paused is not None and (p is self.head() or p['id'] == self.pauser):
             self.ends, self.paused = time.monotonic() + self.paused, None
 
     def go(self, phase, secs=None):
@@ -599,7 +601,6 @@ class Room:
         Q, clean, near, now = ask
         p['busy'] = False
         if p not in self.players or self.phase != 'ask' or (self.q, self.refs) != now or p['answer']: return {}
-        if self.paused is not None: return {'bad': 'The game is paused.'}
         if got and near and got[1] >= .85:       # another spelling or name of something on the list
             hit = Q.check(near[0])
             if hit:
@@ -620,7 +621,7 @@ class Room:
                 p['say'] = (self.says, d['i'], time.monotonic())
             return {}
         if a in ('pause', 'resume'):
-            if boss: self.pause(a == 'pause')
+            self.pause(p, a == 'pause')
             return {}
         if a == 'kick' and boss:
             who = next((o for o in self.players if o['id'] == d.get('id') and o is not p), None)
@@ -687,7 +688,7 @@ class Room:
 
     def view(self, me):
         show, head, now = self.phase in ('reveal', 'end', 'final'), self.head(), time.monotonic()
-        out = dict(room=self.code, phase=self.phase, head=head and head['id'], paused=self.paused is not None, level=self.level, q=self.q, pick=self.pick, mix=self.mix, mixed=self.mixed, played=self.played, max=MAX_PLAYERS,
+        out = dict(room=self.code, phase=self.phase, head=head and head['id'], paused=self.paused is not None, pauser=self.pauser if self.paused is not None else None, level=self.level, q=self.q, pick=self.pick, mix=self.mix, mixed=self.mixed, played=self.played, max=MAX_PLAYERS,
                    left=max(0, round(self.ends - now, 2)) if self.ends else self.paused, secs=SECONDS, me=me['id'], **(dict(test=dict(freeze=self.freeze)) if self.test else {}),
                    players=[dict(id=p['id'], name=p['name'], color=p['color'], score=p['score'], total=p['total'], wins=p['wins'], on=self.online(p), done=bool(p['answer']), ready=p['ready'],
                                  **(dict(say=p['say'][:2]) if p['say'] and now - p['say'][2] < 3 else {}),

@@ -3036,21 +3036,21 @@ function live(){ // small changes without redrawing the screen
   spreadBars('data-w')}
 let sure=false,wasOn=false;
 function holdUI(){
-  const playing=['count','ask','reveal'].includes(S.phase),mine=boss(),h=S.players.find(p=>p.id===S.head);
+  const playing=['count','ask','reveal'].includes(S.phase),mine=boss(),h=S.players.find(p=>p.id===S.head),by=S.players.find(p=>p.id===S.pauser),can=mine||S.pauser===S.me,host=h?h.name:'the host';   // anyone can pause; whoever paused and the host can resume
   if(!mine||!(playing||S.phase==='end'))sure=false;
   const on=sure||!!(playing&&S.paused);
-  $('#hold').hidden=!on;$('#game').inert=on;$('#rs').hidden=$('#rl').hidden=!mine;$('#qt').hidden=!mine||sure;
+  $('#hold').hidden=!on;$('#game').inert=on;$('#rs').hidden=!can;$('#rl').hidden=!mine;$('#qt').hidden=!mine||sure;
   $('#ht').textContent=sure?'Start this level again?':'Paused';$('#rs').textContent=sure?(playing?'Keep playing':'Cancel'):'Resume';$('#rl').textContent=sure?'Yes, restart':'Restart level';
-  $('#hp').textContent=sure?'Same ten questions from the top. Everyone’s points from this level go back to zero.':mine?'The clock has stopped for everyone.':`Waiting for ${h?h.name:'the host'} to resume.`;
-  if(on&&!wasOn){document.activeElement?.blur();if(mine)$('#rs').focus()}if(!on&&wasOn)$('#w')?.focus({preventScroll:true});wasOn=on}
+  $('#hp').textContent=sure?'Same ten questions from the top. Everyone’s points from this level go back to zero.':!by?(mine?'The clock has stopped for everyone.':`Waiting for ${host} to resume.`):by.id===S.me?`The clock has stopped for everyone.${mine?'':` You or ${host} can resume.`}`:`${by.name} paused the game. ${mine?`You or ${by.name}`:by===h?`Only ${by.name}`:`${by.name} or ${host}`} can resume.`;
+  if(on&&!wasOn){document.activeElement?.blur();if(can)$('#rs').focus()}if(!on&&wasOn)$('#w')?.focus({preventScroll:true});wasOn=on}
 const askAgain=()=>{sure=true;if(S.phase!=='end')call({do:'pause'});holdUI()};
 $('#rs').onclick=()=>{sure=false;holdUI();call({do:'resume'})};$('#rl').onclick=()=>{if(sure){sure=false;call({do:'restart',level:S.level})}else askAgain()};$('#qt').onclick=()=>call({do:'quit',level:S.level});
 const spk=()=>`<button class="b" id="mu" aria-label="${mute?'Turn sound on':'Turn sound off'}" style="padding:0 12px"><svg width="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>${mute?'<path d="m17 9 5 6m0-6-5 6"/>':'<path d="M17 8.500a5 5 0 0 1 0 7M19.500 5.500a9 9 0 0 1 0 13"/>'}</svg></button>`;
 function bar(){const playing=['count','ask','reveal'].includes(S.phase),T=!!(S.test||S.solo&&S.solo.test),k=[playing,boss(),S.level,mute,T].join();if($('#bar').dataset.k===k&&$('#bar').children.length)return;$('#bar').dataset.k=k;
-  $('#bar').innerHTML=playing?`<span class="t">${place(S.level).split(", ").map(x=>`<span style="white-space:nowrap">${x}</span>`).join(", ")}</span>${spk()}${T?'<button class="b" id="tst">Test</button>':''}${S.solo?'<button class="b" id="bye">Leave</button>':boss()&&!T?'<button class="b" id="re">Restart</button><button class="b" id="pz">Pause</button>':''}`:`${logo()}${spk()}${T?'<button class="b" id="tst">Test</button>':'<button class="b" id="bye">Leave</button>'}`;
+  $('#bar').innerHTML=playing?`<span class="t">${place(S.level).split(", ").map(x=>`<span style="white-space:nowrap">${x}</span>`).join(", ")}</span>${spk()}${T?'<button class="b" id="tst">Test</button>':''}${S.solo?'<button class="b" id="bye">Leave</button>':T?'':(boss()?'<button class="b" id="re">Restart</button>':'')+'<button class="b" id="pz">Pause</button>'}`:`${logo()}${spk()}${T?'<button class="b" id="tst">Test</button>':'<button class="b" id="bye">Leave</button>'}`;
   $('#mu').onclick=()=>{mute=!mute;mem.set('mute',mute?'1':'0');bar();beep(600)};
   if($('#tst'))$('#tst').onclick=testSheet;
-  if($('#pz')){$('#pz').onclick=()=>call({do:'pause'});$('#re').onclick=askAgain}
+  if($('#pz')){$('#pz').onclick=()=>call({do:'pause'});if($('#re'))$('#re').onclick=askAgain}
   if($('#bye'))$('#bye').onclick=()=>{if(S&&S.solo)return S.solo.leave();const d={room,token,do:'leave'};mem.set('t-'+room,null);leaveTo('');post(d).catch(()=>{})}}
 let shownAt='';
 function draw(){
