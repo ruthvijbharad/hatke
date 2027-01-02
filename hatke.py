@@ -888,6 +888,32 @@ class Book:
         self.fresh, self.ready = {}, []         # {day: {player: row}} since the last save, and lines that still have to be saved
         self.live, self.notes, self.cache = {}, {}, {}
         self.trouble, self.talked = '', time.monotonic()
+        # Feedback can also go to the owner's mail, through resend.com: Render's free plan blocks ordinary mail. Without a domain it only reaches the address of the Resend account
+        self.to, self.mailkey = clean('FEEDBACK_MAIL'), clean('RESEND_KEY')
+        self.mail = Line(os.environ.get('MAIL_URL') or 'https://api.resend.com/emails', 8.0) if re.fullmatch(r'[\x21-\x7e]+@[\x21-\x7e]+', self.to) and re.fullmatch(r'[\x21-\x7e]+', self.mailkey) else None
+        self.letters, self.posting, self.mailbad = {}, threading.Lock(), ''
+
+    def post(self):
+        """Mail the feedback that hasn't been mailed. What fails is tried again each minute; the same number twice is sent once."""
+        if not self.mail: return
+        with self.posting:
+            with self.lock: letters = list(self.letters.items())
+            for k, (n, tries) in letters:
+                kind = {'love': 'Loves it', 'idea': 'Idea', 'broken': 'Problem'}.get(n['kind'], 'Feedback')
+                body = dict(to=[self.to], subject='%s: %s' % (BRAND, kind), text=n['text'] + '\n\nSent from the Feedback button, %s India time.' % time.strftime('%d %b, %H:%M', time.gmtime(n['at'] + 19800)))
+                body['from'] = BRAND + ' <onboarding@resend.dev>'
+                try:
+                    code, out = self.mail.call('POST', '', json.dumps(body).encode(), {'Authorization': 'Bearer ' + self.mailkey, 'Content-Type': 'application/json', 'Idempotency-Key': k})
+                    if code >= 300: raise OSError('%s %s' % (code, out[:150]))
+                    self.mailbad = ''
+                except (OSError, http.client.HTTPException) as e:
+                    self.mailbad = 'Mail isn’t going out. Check RESEND_KEY and FEEDBACK_MAIL on Render: the address must be the one of your Resend account.'
+                    print('Mail problem:', str(e)[:200], flush=True)
+                    with self.lock:
+                        if tries < 1440: self.letters[k] = (n, tries + 1)
+                        else: self.letters.pop(k, None)
+                    break
+                with self.lock: self.letters.pop(k, None)
 
     def ask(self, *commands):
         """Run some Redis commands. Raises OSError when anything goes wrong."""
@@ -920,7 +946,10 @@ class Book:
     def write(self, kind, text):
         with self.lock:
             if len(self.notes) >= 500: return False
-            self.notes[secrets.token_hex(6)] = dict(at=int(time.time()), kind=kind, text=text)
+            k, n = secrets.token_hex(6), dict(at=int(time.time()), kind=kind, text=text)
+            self.notes[k] = n
+            if self.mail: self.letters[k] = (n, 0)
+        if self.mail: threading.Thread(target=self.post, daemon=True).start()
         self.save()
         return True
 
@@ -957,7 +986,9 @@ class Book:
     def keep(self):
         while True:
             time.sleep(60)
-            try: self.save()
+            try:
+                self.save()
+                self.post()
             except Exception as e: print('Save problem:', repr(e), flush=True)
 
     def days(self):
@@ -1009,7 +1040,7 @@ class Book:
                 flat = self.ask(['HGETALL', 'bs:notes'])[0] or []
                 notes.update(zip(flat[::2], map(json.loads, flat[1::2])))
             except OSError as e: self.fail(e)
-        return dict(live=live, rooms=sum(1 for r in list(ROOMS.values()) if not r.test and r.players), saved=self.on, half=self.half, trouble=self.trouble, now=int(time.time()), day=t,
+        return dict(live=live, rooms=sum(1 for r in list(ROOMS.values()) if not r.test and r.players), saved=self.on, half=self.half, trouble=self.trouble, mail=bool(self.mail), mailbad=self.mailbad, now=int(time.time()), day=t,
                     players=len(mine), fresh=sum(p['first'] >= start for p in mine.values()), secs=sum(where), where=where,
                     chart=[[x, len(book.get(x, {})), sum(sum(r[:4]) for r in book.get(x, {}).values())] for x in range(start, t + 1)],
                     people=[[k, mine[k]['secs'], mine[k]['days'], mine[k]['games'], mine[k]['last']] for k in top[:200]],

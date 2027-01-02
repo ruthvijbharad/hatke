@@ -34,6 +34,8 @@ Render forgets its files at every restart, so these numbers need a free database
 
 Without them everything still works, but the numbers and messages are lost at each restart. Only a random number per browser, seconds and games finished are kept, for 90 days. No names, answers or addresses. Messages stay until you delete them.
 
+**Feedback by mail:** make a free account on resend.com with the address that should get the messages, create an API key there, and add `RESEND_KEY` (the key) and `FEEDBACK_MAIL` (that same address) on Render. Never put them in the code.
+
 ## The daily quiz and UPI passes
 The daily quiz is at `/daily`. The Warm-up is free every day. The Challenge needs a pass once payments are open.
 Its questions are in `daily.json`: 10 days, two levels of five questions a day. After that they come round again in a new mix. Add new days at the end, and never change a day that has been live.
