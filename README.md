@@ -25,6 +25,15 @@ On the free plan the site sleeps after 15 minutes with no visitors. The next vis
     python3 hatke.py --key
 Never put the key inside the code or on GitHub.
 
+## Who plays, and feedback
+`/admin` opens on the **Players** page: players, time spent and the messages sent with the Feedback button. It asks for your `OWNER_KEY`.
+Render forgets its files at every restart, so these numbers need a free database:
+1. Make a free account on upstash.com and create a **Redis** database. Pick the region nearest Singapore.
+2. Copy its REST URL and REST token.
+3. On Render, under **Environment**, add `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` with those values, then save.
+
+Without them everything still works, but the numbers and messages are lost at each restart. Only a random number per browser, seconds and games finished are kept, for 90 days. No names, answers or addresses. Messages stay until you delete them.
+
 ## The daily quiz and UPI passes
 The daily quiz is at `/daily`. The Warm-up is free every day. The Challenge needs a pass once payments are open.
 Its questions are in `daily.json`: 10 days, two levels of five questions a day. After that they come round again in a new mix. Add new days at the end, and never change a day that has been live.

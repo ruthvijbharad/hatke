@@ -7,7 +7,7 @@ Test it on your own:         python3 hatke.py --test    (opens the private admin
 Put it online for good:      see README.md
 Needs Python 3.8 or newer, nothing else.
 """
-import base64, difflib, functools, getpass, hashlib, hmac, html, http.client, json, math, os, random, re, secrets, shutil, socket, ssl, subprocess, sys, threading, time, unicodedata, urllib.parse, zlib
+import base64, difflib, functools, getpass, hashlib, hmac, html, http.client, json, math, os, random, re, secrets, shutil, signal, socket, ssl, subprocess, sys, threading, time, unicodedata, urllib.parse, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import webbrowser
 
@@ -869,6 +869,165 @@ def play_daily(do, d, ip):
             wait = [dict(code=c, mins=int((now - t[0]) / 60), here=now - t[1] < 15) for c, t in sorted(TILL.waiting.items(), key=lambda x: -x[1][0])]
         return dict(waiting=wait, open=TILL.open, upi=TILL.upi, price=TILL.price, **(dict(code=code, unlock=TILL.unlock(code)) if code and not d.get('drop') else {}))
 
+# ---------------------------------------------------------------- WHO PLAYS, AND WHAT THEY SAY
+# For the owner's page only. Children play this, so as little as possible is kept: a random number made by the browser, the seconds spent in each
+# part of the site, and the games finished. No names, answers, IP addresses or device details. Everything about a player goes after 90 days.
+# Render forgets its files at every restart, so the notes go to a free Upstash database. Without one they stay in memory until the next restart.
+KEEP_DAYS = 90
+MAX_SEEN = 5000        # players counted in one day
+class Book:
+    """Each minute, what happened since the last save goes to the end of that day's list, as one line: {"b": its own number, "p": {player: row}}.
+    A row is seconds on the front page, in the daily quiz, solo and in party rooms, then games finished and the time last seen."""
+    def __init__(self):
+        clean = lambda k: os.environ.get(k, '').strip().strip('"\'').strip()
+        url, self.key = clean('UPSTASH_REDIS_REST_URL').rstrip('/'), clean('UPSTASH_REDIS_REST_TOKEN')
+        self.on = bool(re.fullmatch(r'https?://[\w.:-]+', url, re.A) and re.fullmatch(r'[\x21-\x7e]+', self.key))
+        self.line = Line(url, 5.0) if self.on else None
+        self.half = bool(url or self.key) and not self.on
+        self.lock, self.saving = threading.Lock(), threading.Lock()
+        self.fresh, self.ready = {}, []         # {day: {player: row}} since the last save, and lines that still have to be saved
+        self.live, self.notes, self.cache = {}, {}, {}
+        self.trouble, self.talked = '', time.monotonic()
+
+    def ask(self, *commands):
+        """Run some Redis commands. Raises OSError when anything goes wrong."""
+        try:
+            code, out = self.line.call('POST', '/pipeline', json.dumps(commands).encode(), {'Authorization': 'Bearer ' + self.key, 'Content-Type': 'application/json'})
+            out = json.loads(out)
+        except (http.client.HTTPException, ValueError) as e: raise OSError(repr(e))
+        if code != 200 or not isinstance(out, list) or len(out) != len(commands): raise OSError('the database said %s' % code)
+        bad = next((r['error'] for r in out if 'error' in r), None)
+        if bad: raise OSError(str(bad))
+        self.trouble, self.talked = '', time.monotonic()
+        return [r['result'] for r in out]
+
+    def add(self, into, who, row):
+        was = into.get(who)
+        into[who] = [*(a + b for a, b in zip(was[:5], row)), max(was[5], row[5])] if was else list(row)
+
+    def beat(self, d):
+        """A page that is open says how long it was really being used since the last time."""
+        who, secs, games = d.get('id'), d.get('s'), d.get('g')
+        if not isinstance(who, str) or not re.fullmatch('[0-9a-f]{16}', who) or not isinstance(secs, list) or len(secs) != 4: return
+        if any(type(x) is not int or x < 0 for x in secs) or not 0 < sum(secs) <= 90: return
+        with self.lock:
+            page = self.fresh.setdefault(today(), {})
+            if who not in page and len(page) >= MAX_SEEN: return
+            self.add(page, who, [*secs, 1 if games == 1 else 0, int(time.time())])
+            if d.get('bye'): self.live.pop(who, None)
+            elif who in self.live or len(self.live) < MAX_SEEN: self.live[who] = time.monotonic()
+
+    def write(self, kind, text):
+        with self.lock:
+            if len(self.notes) >= 500: return False
+            self.notes[secrets.token_hex(6)] = dict(at=int(time.time()), kind=kind, text=text)
+        self.save()
+        return True
+
+    def save(self):
+        """Send everything that waits. What can't be sent waits for the next time; a line sent twice is counted once, by its number."""
+        with self.lock:
+            if not self.on:                    # memory only: just let go of old days
+                for day in [x for x in self.fresh if x <= today() - KEEP_DAYS]: del self.fresh[day]
+                return
+        with self.saving:
+            with self.lock:
+                if len(self.ready) < 200:
+                    self.ready += [(day, secrets.token_hex(4), rows) for day, rows in self.fresh.items() if rows]
+                    self.fresh = {}
+                ready, notes = self.ready[:], dict(self.notes)
+            try:
+                for item in ready:
+                    day, number, rows = item
+                    self.ask(['RPUSH', 'bs:day:%d' % day, json.dumps({'b': number, 'p': rows}, separators=(',', ':'))], ['EXPIRE', 'bs:day:%d' % day, KEEP_DAYS * 86400])
+                    with self.lock:
+                        self.ready.remove(item)
+                        self.cache.pop(day, None)
+                if notes:
+                    self.ask(['HSET', 'bs:notes', *(x for k, n in notes.items() for x in (k, json.dumps(n)))])
+                    with self.lock:
+                        for k in notes: self.notes.pop(k, None)
+                if time.monotonic() - self.talked > 43200: self.ask(['PING'])     # a free database goes after about 30 days of silence
+            except OSError as e: self.fail(e)
+
+    def fail(self, e):
+        self.trouble = 'The saved numbers can’t be reached right now.'
+        print('Database problem:', str(e)[:200], flush=True)
+
+    def keep(self):
+        while True:
+            time.sleep(60)
+            try: self.save()
+            except Exception as e: print('Save problem:', repr(e), flush=True)
+
+    def days(self):
+        """{day: {player: row}} for the last 90 days: what is saved, plus what still waits."""
+        now, t = time.monotonic(), today()
+        first = max(1, t - KEEP_DAYS + 1)
+        if self.on:
+            with self.lock: want = [x for x in range(first, t + 1) if x not in self.cache or x >= t - 1 and now - self.cache[x][0] > 20]
+            try:
+                if want:
+                    for day, lines in zip(want, self.ask(*(['LRANGE', 'bs:day:%d' % x, 0, -1] for x in want))):
+                        rows, seen = {}, set()
+                        for text in lines:
+                            line = json.loads(text)
+                            if line['b'] in seen: continue
+                            seen.add(line['b'])
+                            for who, row in line['p'].items(): self.add(rows, who, row)
+                        with self.lock: self.cache[day] = (now, rows, seen)
+            except OSError as e: self.fail(e)
+        with self.lock:
+            for x in [x for x in self.cache if x < first]: del self.cache[x]
+            out = {x: dict(c[1]) for x, c in self.cache.items()}
+            for day, number, rows in [r for r in self.ready if r[1] not in self.cache.get(r[0], (0, 0, ()))[2]] + [(x, '', r) for x, r in self.fresh.items()]:
+                if day >= first:
+                    for who, row in rows.items(): self.add(out.setdefault(day, {}), who, row)
+        return out
+
+    def show(self, span):
+        """What the owner's page shows for the last so many days."""
+        book, t, now = self.days(), today(), time.monotonic()
+        start, people, where = max(1, t - span + 1), {}, [0] * 4
+        for day in sorted(book):
+            for who, row in book[day].items():
+                p = people.setdefault(who, dict(first=day, secs=0, days=0, games=0, last=0))
+                if day >= start:
+                    p['secs'] += sum(row[:4])
+                    p['days'] += 1
+                    p['games'] += row[4]
+                    p['last'] = max(p['last'], row[5])
+                    for i in range(4): where[i] += row[i]
+        mine = {k: p for k, p in people.items() if p['days']}
+        top = sorted(mine, key=lambda k: -mine[k]['secs'])
+        with self.lock:
+            for k in [k for k, seen in self.live.items() if now - seen > 75]: del self.live[k]
+            live = len(self.live)
+            notes = dict(self.notes)
+        if self.on:
+            try:
+                flat = self.ask(['HGETALL', 'bs:notes'])[0] or []
+                notes.update(zip(flat[::2], map(json.loads, flat[1::2])))
+            except OSError as e: self.fail(e)
+        return dict(live=live, rooms=sum(1 for r in list(ROOMS.values()) if not r.test and r.players), saved=self.on, half=self.half, trouble=self.trouble, now=int(time.time()), day=t,
+                    players=len(mine), fresh=sum(p['first'] >= start for p in mine.values()), secs=sum(where), where=where,
+                    chart=[[x, len(book.get(x, {})), sum(sum(r[:4]) for r in book.get(x, {}).values())] for x in range(start, t + 1)],
+                    people=[[k, mine[k]['secs'], mine[k]['days'], mine[k]['games'], mine[k]['last']] for k in top[:200]],
+                    notes=[dict(id=k, **n) for k, n in sorted(notes.items(), key=lambda x: -x[1]['at'])[:300]])
+
+    def drop(self, k):
+        if self.on: self.ask(['HDEL', 'bs:notes', k])
+        with self.lock: self.notes.pop(k, None)
+BOOK = Book()
+NOTE_KINDS = ('love', 'idea', 'broken')
+
+def play_note(d, ip):
+    """Feedback from the site. Nothing about who wrote it is kept."""
+    text = re.sub(r'[\x00-\x09\x0b-\x1f\x7f\u200b-\u200f\u202a-\u202e]', '', str(d.get('text') or '')).strip()[:500]
+    if len(norm(text)) < 2 and not re.search(r'[^\x00-\x7f]', text): return {'bad': 'Write a few words first.'}
+    if not allow(ip, 'note', 5, 600) or not allow('', 'notes', 300, 86400): return {'bad': 'That’s a lot of feedback. Try again later.'}
+    return {'ok': 1} if BOOK.write(d.get('kind') if d.get('kind') in NOTE_KINDS else '', text) else {'bad': 'That didn’t go through. Try again later.'}
+
 def play_admin(d, ip):
     """The admin page. Every call needs the owner key."""
     if not allow(ip, 'admin', 240, 60) or not TILL.is_owner(d.get('key', '')):
@@ -876,6 +1035,13 @@ def play_admin(d, ip):
         return {'bad': 'That key isn’t right.' if len(TILL.owner) >= 12 else 'Set OWNER_KEY on Render first (12 letters or more).'}
     op, lv, q = d.get('op'), d.get('level'), d.get('q')
     if op == 'info': return dict(day=today(), fresh=DAILY_FROM if DAILY else 0, days=len(DAILY), names=QUIZ_NAMES, open=TILL.open, qs=[[x['q'] for x in l['qs']] for l in LEVELS])
+    if op == 'stats': return BOOK.show(d['days'] if d.get('days') in (1, 7, 30, 90) else 7)
+    if op == 'dropnote':
+        try: BOOK.drop(str(d.get('id'))[:20])
+        except OSError as e:
+            BOOK.fail(e)
+            return {'bad': 'That didn’t go through. Try again.'}
+        return {'ok': 1}
     if op == 'pass': return dict(ok=TILL.make(TILL.new_code()))
     if op == 'day':
         day = d.get('day')
@@ -998,6 +1164,10 @@ class Handler(BaseHTTPRequestHandler):
     def play(self, d):
         do, ip = d.get('do'), (self.headers.get('X-Forwarded-For') or self.client_address[0]).split(',')[0].strip()
         if do == 'admin': return play_admin(d, ip)
+        if do == 'beat':
+            if allow(ip, 'beat', 300, 60): BOOK.beat(d)
+            return {}
+        if do == 'note': return play_note(d, ip)
         if do in ('day', 'quiz', 'quizans', 'buy', 'paid', 'owner'): return play_daily(do, d, ip)
         if do in ('theme', 'themeans'): return play_theme(do, d, ip)
         if do == 'demo':
@@ -1094,6 +1264,8 @@ def main():
         except OSError as e: print('Port %d: %s' % (port, e), flush=True)
     if not srv: sys.exit('Could not open a port.')
     threading.Thread(target=ticker, daemon=True).start()
+    threading.Thread(target=BOOK.keep, daemon=True).start()
+    signal.signal(signal.SIGTERM, lambda *a: sys.exit())       # Render says goodbye this way before a restart: save first
     print('  AI check: ' + ('on (%s)' % JUDGE.kind if JUDGE.key else 'off. The list, spelling help and voting still work. To add a key: python3 hatke.py --key'), flush=True)
     if online: print(BRAND + ' is running on port %d' % srv.server_port, flush=True)
     else:
@@ -1106,5 +1278,6 @@ def main():
         elif not os.environ.get('NO_OPEN'): threading.Timer(0.5, lambda: webbrowser.open('http://localhost:%d%s' % (srv.server_port, '/admin#k=' + TILL.owner if '--test' in sys.argv else ''))).start()
     try: srv.serve_forever()
     except KeyboardInterrupt: print('\n  Stopped. Bye!')
+    finally: BOOK.save()
 
 if __name__ == '__main__': main()
