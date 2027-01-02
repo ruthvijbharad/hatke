@@ -1108,7 +1108,7 @@ class Book:
                 flat = self.ask(['HGETALL', 'bs:notes'])[0] or []
                 notes.update(zip(flat[::2], map(json.loads, flat[1::2])))
             except OSError as e: self.fail(e)
-        return dict(live=live, rooms=sum(1 for r in list(ROOMS.values()) if not r.test and r.players), saved=self.on, half=self.half, trouble=self.trouble, mail=bool(self.mail), mailbad=self.mailbad, now=int(time.time()), day=t,
+        return dict(live=live, ever=len(people), rooms=sum(1 for r in list(ROOMS.values()) if not r.test and r.players), saved=self.on, half=self.half, trouble=self.trouble, mail=bool(self.mail), mailbad=self.mailbad, now=int(time.time()), day=t,
                     players=len(mine), visits=sum(visits.values()), games=sum(p['games'] for p in mine.values()), fresh=sum(p['first'] >= start for p in mine.values()), secs=sum(where), where=where,
                     chart=[[x, len(book.get(x, {})), sum(sum(r[:4]) for r in book.get(x, {}).values()), visits.get(x, 0)] for x in range(start, t + 1)],
                     people=[[k, mine[k]['secs'], mine[k]['days'], mine[k]['games'], mine[k]['last']] for k in top[:200]],
