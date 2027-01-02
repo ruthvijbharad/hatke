@@ -2991,16 +2991,18 @@ function leaveTo(msg){room=token=S=null;key='';shownAt='';shown=++seq;history.re
 function show(id){if(id!=='home')stopWall();document.body.dataset.at=id;document.documentElement.classList.remove('kb');if(id==='game')$('#home').innerHTML='';$('#home').hidden=id!=='home';$('#game').hidden=id!=='game';if(id==='home')$('#hold').hidden=true}
 addEventListener('popstate',()=>location.reload());
 
-/* ---------------- time spent: a random number for this browser and seconds of real use, nothing else. Whoever has the owner page open isn't counted */
+/* ---------------- time spent: a random number for this browser and seconds of real use, nothing else. The owner's page and test games count as a visit, but not as time or games */
 // a visit: the first use of the site after half an hour away
 let fresh=Date.now()-(+mem.get('at')||0)>18e5?1:0,games=0,spot=0,acted=performance.now(),ticked=acted,sentAt=0,secs=[0,0,0,0];
 const myId=(()=>{let i=mem.get('id');return()=>{if(!/^[0-9a-f]{16}$/.test(i||'')){i=[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('');mem.set('id',i)}return i}})();
-function beat(bye=0){const s=secs.map(Math.round),n=s.reduce((a,b)=>a+b,0);if(n<1||mem.get('admin'))return secs=[0,0,0,0];
+const testing=()=>document.body.dataset.at==='own'||!!(S&&(S.test||S.solo&&S.solo.test)||D&&D.test);
+function beat(bye=0){const s=secs.map(Math.round),n=s.reduce((a,b)=>a+b,0);if(n<1&&!testing())return;if(testing())games=0;
   if(Date.now()-(+mem.get('at')||0)>18e5)fresh=1;mem.set('at',Date.now());
   const was=secs,g=games,v=fresh;secs=[0,0,0,0];games=fresh=0;sentAt=performance.now();
-  fetch('/',{method:'POST',keepalive:true,body:JSON.stringify({do:'beat',id:myId(),s,g,n:v,bye})}).then(r=>{if(!r.ok)throw 0}).catch(()=>{if(secs.concat(was).reduce((a,b)=>a+b,0)<80){secs=secs.map((x,i)=>x+was[i]);games=games||g}fresh=fresh||v})}
+  return fetch('/',{method:'POST',keepalive:true,body:JSON.stringify({do:'beat',id:myId(),s,g,n:v,bye})}).then(r=>{if(!r.ok)throw 0}).catch(()=>{if(secs.concat(was).reduce((a,b)=>a+b,0)<80){secs=secs.map((x,i)=>x+was[i]);games=games||g}fresh=fresh||v})}
 ['pointerdown','pointermove','keydown','scroll','touchmove'].forEach(e=>addEventListener(e,()=>acted=performance.now(),{passive:true,capture:true}));
-setInterval(()=>{const now=performance.now(),d=Math.min(2,(now-ticked)/1000);ticked=now;if(document.hidden||now-acted>120000||document.body.dataset.at==='own')return;
+setInterval(()=>{const now=performance.now(),d=Math.min(2,(now-ticked)/1000);ticked=now;if(document.hidden||now-acted>120000)return;
+  if(testing()){if(!sentAt||now-sentAt>30000)beat();return}
   spot=room?3:S&&S.solo?(S.solo.set?2:1):!$('#home').hidden?0:location.pathname==='/daily'?1:spot||1;secs[spot]+=d;
   const n=secs.reduce((a,b)=>a+b,0);if(n>=30||!sentAt&&n>=2||games&&n>=5)beat()},1000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)beat(1);else acted=ticked=performance.now()});addEventListener('pagehide',()=>beat(1));
@@ -3353,6 +3355,7 @@ async function players(){const mine={};statT=mine;let j;
   const top=()=>`<div class="row">${logo()}<span class="g"></span><button class="b s" id="out">Lock</button></div><h2 style="margin:18px 0 0">Admin</h2>${adminTabs()}`;
   if(!$('#pd')){page('own admin',top()+'<div id="pd"><p class="dim">Loading…</p></div>');tabbed()}
   const here=()=>$('#pd')&&atab==='who'&&statT===mine,again=()=>{statT=setTimeout(()=>$('#pd')&&atab==='who'&&(document.hidden||$('#sheet').open?again():players()),30000)};
+  if(!sentAt)await Promise.race([beat(),new Promise(r=>setTimeout(r,3000))]);
   try{j=await ask1('stats',{days:span})}catch(e){if(here()){if(!$('#pd .nums'))$('#pd').innerHTML='<p>That didn’t load. Trying again soon.</p>';again()}return}
   if(!here())return;if(j.bad){$('#pd').textContent=j.bad;return}
   const day=d=>new Date(Date.UTC(2026,11,30+d)).toLocaleDateString('en-GB',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'}),max=Math.max(1,...j.chart.map(x=>x[1])),wm=Math.max(1,...j.where),KIND={love:'Loves it',idea:'Idea',broken:'Problem'};
@@ -3363,7 +3366,7 @@ async function players(){const mine={};statT=mine;let j;
   ${j.chart.length>1?`<div class="bx"><h3>Devices each day</h3><p class="rdo" id="rdo" role="status"></p><div class="cht">${j.chart.map(([d,n,s,v],i)=>`<button type="button" data-i="${i}" aria-label="${day(d)}: ${nOf(n,'device')}, ${nOf(v,'visit')}, ${dur(s)}"><i style="--h:${n/max}"></i></button>`).join('')}</div><div class="cax"><span>${day(j.chart[0][0])}</span><span>Today</span></div></div>`:''}
   <div class="bx"><h3>Where the time goes</h3><div class="whr">${['Front page','Daily quiz','Solo','Party rooms'].map((t,i)=>`<div><span>${t}</span><span>${dur(j.where[i])}</span><i><b style="width:${j.where[i]/wm*100}%"></b></i></div>`).join('')}</div></div>
   <div class="bx"><h3>Feedback</h3>${j.notes.length?`<ul class="fbl">${j.notes.map(n=>`<li><div class="hd"><small>${KIND[n.kind]?KIND[n.kind]+', ':''}${ago(j.now-n.at)}</small><button type="button" class="lnk" data-drop="${esc(n.id)}"><small>Delete</small></button></div><p>${esc(n.text)}</p></li>`).join('')}</ul>`:'<p class="dim">Nothing yet. Messages sent from the site show up here.</p>'}</div>
-  <div class="bx"><h3>Players</h3>${j.people.length?`<table class="ppl"><tr><th>Player</th><th>Time</th><th>Days</th><th>Games</th><th>Last seen</th></tr>${j.people.slice(0,many).map(([k,s,d,g,l])=>`<tr><td>${nick(k)}</td><td>${dur(s)}</td><td>${d}</td><td>${g}</td><td>${ago(j.now-l)}</td></tr>`).join('')}</table>${j.people.length>many?'<button class="b s" id="mo">Show more</button>':''}`:'<p class="dim">No players in this period.</p>'}<p class="dim" style="font-size:14px;max-width:none">One player is one browser on one device, and the names are made up. Coming back after 30 minutes is a new visit. Time counts only while the page is open and in use. Devices signed in to this page aren’t counted.</p></div></div>`;
+  <div class="bx"><h3>Players</h3>${j.people.length?`<table class="ppl"><tr><th>Player</th><th>Time</th><th>Days</th><th>Games</th><th>Last seen</th></tr>${j.people.slice(0,many).map(([k,s,d,g,l])=>`<tr><td>${nick(k)}</td><td>${dur(s)}</td><td>${d}</td><td>${g}</td><td>${ago(j.now-l)}</td></tr>`).join('')}</table>${j.people.length>many?'<button class="b s" id="mo">Show more</button>':''}`:'<p class="dim">No players in this period.</p>'}<p class="dim" style="font-size:14px;max-width:none">One player is one browser on one device, and the names are made up. Coming back after 30 minutes is a new visit. Time counts only while the page is open and in use. Your own device counts too, but not the time on this page or in test games.</p></div></div>`;
   const say=i=>{const [d,n,s,v]=j.chart[i];$('#rdo').textContent=`${day(d)}: ${nOf(n,'device')}, ${nOf(v,'visit')}, ${dur(s)}`;$$('.cht button').forEach((b,k)=>b.classList.toggle('on',k===i))};
   if($('.cht')){say(j.chart.length-1);$$('.cht button').forEach((b,i)=>b.onpointerenter=b.onfocus=b.onclick=()=>say(i))}
   $$('[data-span]').forEach(b=>b.onclick=()=>{span=+b.dataset.span;many=20;$$('[data-span]').forEach(x=>x.setAttribute('aria-pressed',x===b));players()});

@@ -997,7 +997,7 @@ class Book:
         """A page that is open says how long it was really being used since the last time."""
         who, secs, games = d.get('id'), d.get('s'), d.get('g')
         if not isinstance(who, str) or not re.fullmatch('[0-9a-f]{16}', who) or not isinstance(secs, list) or len(secs) != 4: return
-        if any(type(x) is not int or x < 0 for x in secs) or not 0 < sum(secs) <= 90: return
+        if any(type(x) is not int or x < 0 for x in secs) or not 0 <= sum(secs) <= 90: return        # no seconds: the owner's page, which counts as being here but not as playing
         with self.lock:
             page = self.fresh.setdefault(today(), {})
             if who not in page and len(page) >= MAX_SEEN: return
