@@ -36,6 +36,9 @@ Without them everything still works, but the numbers and messages are lost at ea
 
 **Feedback by mail:** make a free account on resend.com with the address that should get the messages, create an API key there, and add `RESEND_KEY` (the key) and `FEEDBACK_MAIL` (that same address) on Render. Never put them in the code.
 
+## Answers learned from players
+When a vote or a solo Challenge is on, the AI checks the answer closely. If it is sure, the answer counts, gets a score and is saved for next time. Unclear ones wait on `/admin`, where you can also remove any saved answer. They use the same database as the stats, and nothing about who typed them is kept. Without the database they are lost at each restart.
+
 ## The daily quiz and UPI passes
 The daily quiz is at `/daily`. The Warm-up is free every day. The Challenge needs a pass once payments are open.
 Its questions are in `daily.json`: 10 days, two levels of five questions a day. After that they come round again in a new mix. Add new days at the end, and never change a day that has been live.
