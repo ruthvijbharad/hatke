@@ -13,7 +13,7 @@ Online, the same page is at `/admin` and asks for your `OWNER_KEY`.
 
 ## Put it online for good (free, about 10 minutes)
 1. Make a free account on github.com. Click **New repository**, name it `hatke`, click **Create**.
-2. Click **uploading an existing file**. Drag in `hatke.py`, `party.json`, `daily.json`, `first-day.json`, `words.txt`, `page.html`, `black-sheep.svg`, `black-sheep.png`, `black-sheep-card.png`, `render.yaml`, `requirements.txt` and `README.md`. Click **Commit changes**.
+2. Click **uploading an existing file**. Drag in `hatke.py`, `party.json`, `daily.json`, `first-day.json`, `words.txt`, `films.txt.gz`, `page.html`, `black-sheep.svg`, `black-sheep.png`, `black-sheep-card.png`, `render.yaml`, `requirements.txt` and `README.md`. Click **Commit changes**.
 3. Make a free account on render.com, using **Sign in with GitHub**.
 4. Click **New**, then **Blueprint**, and pick the `hatke` repository.
 5. It asks for `AI_KEY`. Paste your Groq key (or a Jev key). To play without the AI check, type `none`.
@@ -44,7 +44,7 @@ The daily quiz is at `/daily`. The Warm-up is free every day. The Challenge need
 Its questions are in `daily.json`: 10 days, two levels of five questions a day. After that they come round again in a new mix. Add new days at the end, and never change a day that has been live.
 
 ## The party questions
-They are in `party.json`: 8 categories, a Warm-up and a Challenge in each, 10 questions a level. Each question lists its answers from common to rare in five steps, and equally known answers get equal points. `first-day.json` keeps the quiz of 31 December 2026 for the archive.
+They are in `party.json`: 8 categories, a Warm-up and a Challenge in each, 10 questions a level. Each question lists its answers from common to rare in five steps, and equally known answers get equal points. `first-day.json` keeps the quiz of 31 December 2026 for the archive. `films.txt.gz` is a list of about 100,000 films made from Wikidata (CC0), for questions about a film’s name, length or year.
 Payments stay closed until you add these under **Environment** on your Render Web Service:
 
 | Name | What to put |

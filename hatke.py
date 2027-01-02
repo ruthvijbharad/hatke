@@ -7,7 +7,7 @@ Test it on your own:         python3 hatke.py --test    (opens the private admin
 Put it online for good:      see README.md
 Needs Python 3.8 or newer, nothing else.
 """
-import base64, difflib, functools, getpass, hashlib, hmac, html, http.client, json, math, os, random, re, secrets, shutil, signal, socket, ssl, subprocess, sys, threading, time, unicodedata, urllib.parse, zlib
+import base64, difflib, functools, getpass, gzip, hashlib, hmac, html, http.client, json, math, os, random, re, secrets, shutil, signal, socket, ssl, subprocess, sys, threading, time, unicodedata, urllib.parse, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import webbrowser
 
@@ -78,7 +78,7 @@ nayanthara;neelkamal nilkamal;nithiin nithin nitin;olimpia olympia;palas palash;
 patranimachi;payyannur payyanur;philips phillips;pooree poori puri;pooribhaji puribhaji;poorna purna;pranhita pranitha;prasanth prashanth;raabdi
 rabdi;radhikasarathkumar radikaasarathkumar;rafael raphael;raffi rafi;ragiroti ragirotti;raheem rahim;rajabhoj rajabhoja;rakhee rakhi;ranjeet
 ranjit;rasheed rashid;raval rawal;rhino rino;rian riyan ryan;riaz riyaz;rishab rishabh;roohi ruhi;saamy sammy;sakthi shakti;sambar sambhar;sarbath
-sharbat;scarlet scarlett;selfie selfiee;shaheed shahid;shaitaansingh shaitansingh;shankar shankara;shobana shobhana sobhana;shivaji sivaji;shoghi
+sharbat;scarlet scarlett;selfie selfiee;shaheed shahid;shaitaansingh shaitansingh;shankar shankara;shershaah shershah;shobana shobhana sobhana;shivaji sivaji;shoghi
 shogi;shriram sriram;siddu sidhu;siena sienna;sofia sophia;sooraj suraj;soori suri;soorma surma;srikanth srikkanth;srinivas srinivasa;sudarshan
 sudharsan;sultanbattery sulthanbathery;suniel sunil;surya suriya;thaali thali;thalaiyattibommai thalayattibommai;thalapathi thalapathy;theratipal
 therattipal;thirunelveli tirunelveli;thimila timila;thyagaraj thyagaraja tyagaraja;ticktock tiktok;vani vanni;varma verma;vishwanath
@@ -120,11 +120,53 @@ def other_thing(w, t):
     if plain(w) == plain(t) or (w in TWINS and TWINS[w] == TWINS.get(t)): return False
     return not NAMES.get(w, set()) & NAMES.get(t, set())
 
+# ---------------------------------------------------------------- FILMS
+# Nobody can list every film by hand, so questions about a film's name, length or year also look in films.txt.gz: about 100,000 films,
+# made from Wikidata (CC0). One line per film: names, flags, how well known it is (1 to 4). The letters are explained in build_films.py.
+FILM_RULES = {'Name a film with 4 or more words in its name': 'W', 'Name a film with only one word in its name': '1', 'Name a film that is longer than 3 hours': 'L',
+              'Name a film set before 1950': 'E', 'Name a film with a number or a colour in its name': 'NC', 'Name a film with a colour in its name': 'C',
+              'Name a film with a number in its name': 'N', 'Name a film with an animal in its name': 'A', 'Name a film with a place in its name (like Chennai Express)': 'P',
+              'Name a film with a person’s name in the title': 'H', 'Name an Indian film released after 2015': 'Y', 'Name an Indian film released in 2020 or later': 'Z',
+              'Name a film with a sequel': 'S', 'Name a film series with three or more parts': 'T', 'Name a film or book with a king, queen, prince or princess in it': 'K'}
+class Films:
+    def __init__(self): self.rows, self.by, self.ears, self.lock = [], {}, {}, threading.Lock()
+    def load(self):
+        with self.lock:
+            if self.rows: return
+            rows, by, ears = gzip.decompress(beside('films.txt.gz')).decode().split('\n'), {}, {}
+            for i, row in enumerate(rows):
+                for name in row[:row.index('\t')].split('|'):
+                    w = norm(name)
+                    if by.setdefault(w, i) == i and len(w) >= 8 and (row[-1] != '4' or len(w) >= 14): ears.setdefault(hash(Question.ear(w)), []).append(w)
+            self.by, self.ears, self.rows = by, ears, rows
+    def row(self, w):
+        i = self.by.get(w)
+        return None if i is None else self.rows[i].split('\t')
+    def exact(self, raw):
+        """The film with just this name, or this name without its The."""
+        self.load()
+        w = norm(raw.replace('&', ' and '))
+        for t in (w, norm(re.sub(r'^\W*the\b', '', raw.lower())), 'the' + w, re.sub('and', '', w) if '&' in raw else w):
+            if t in self.by: return self.row(t)
+    def close(self, raw):
+        """A film whose longer name this is, with a slip or two."""
+        self.load()
+        w = norm(raw.replace('&', ' and '))
+        if not 8 <= len(w) <= 60 or w in NAMES or w in WORDS: return None
+        found = {t for x in (w, 'the' + w) for t in typos(x) if t in self.by}
+        if not found:
+            cap = 2 if len(w) < 14 else 4
+            found = {t for t in self.ears.get(hash(Question.ear(w)), ()) if distance(w, t, cap) <= cap}
+        if not found and len(w) >= 14: found = {t for x in typos(Question.ear(w)) for t in self.ears.get(hash(x), ()) if distance(w, t, 4) <= 4}
+        return min((self.row(t) for t in found), key=lambda r: r[2]) if found else None
+FILMS = Films()
+
 class Question:
     """Answers and lookups for one question, unpacked the first time it is needed."""
     def __init__(self, d):
         self.text, self.hint, self.theme, self.full = d['q'], d['hint'], 'n' in d, bool(d.get('full'))     # full: the list is complete, so nothing else can be right
         self.no = set(d.get('no') or ())       # real names that are wrong here, so spelling help leaves them alone
+        self.films = FILM_RULES.get(self.text) if self.theme else None
         self.fuzzy = self.theme or bool(d.get('fuzzy'))
         self.rule, self.india = d.get('rule'), bool(d.get('india'))     # rule: a pattern that every answer has to match, listed or not
         self.parts, self.alias, self.name, self.tips = {}, {}, {}, {}
@@ -194,11 +236,14 @@ class Question:
             bare = norm(re.sub(r'^\W*(the|a|an|sri|shri|dr)\b\W*', '', str(raw).lower()))
             if bare == w and w not in NAMES: bare = re.sub('^(the|sri|shri)', '', w)           # "thelionking"
             tries = [w, bare] + ([w[:-1]] if w.endswith('s') else [w + 's']) + ([w[:-2]] if re.search('(o|x|ch|sh)es$', w) else [])
+            if (self.films or not self.spelt) and 'the' + w in self.alias: tries.append('the' + w)
             for t in tries:
                 if t in self.alias and not (t != bare and w + ' ' + t in APART): return self.alias[t], self.parts[self.alias[t]]
             if not self.spelt and not self.rule:
                 for t in ALSO.get(w, ()):
                     if t in self.alias: return self.alias[t], self.parts[self.alias[t]]
+            hit = self.film(FILMS.exact(str(raw))) if self.films else None
+            if hit: return hit
             same = {self.alias[t] for t in self.alias if self.sound(t) == self.sound(w) and not other_thing(w, t)} if self.sound(w) in self.sounds() else ()       # another spelling of the same name
             if len(self.sound(w)) > 3 and len(same) == 1:
                 k = next(iter(same))
@@ -222,6 +267,19 @@ class Question:
             for t in (w[:-1] if w.endswith('s') else w + 's', re.sub('^(an?|the)', '', w)):
                 if t in self.parts: return t, self.parts[t]
         return None
+
+    def film(self, row):
+        """A row of the long film list as an answer, if the film fits this question."""
+        if not row or not set(self.films) & set(row[1]): return None
+        names = row[0].split('|')
+        for n in names:
+            if norm(n) in self.no: return None
+            if norm(n) in self.alias:
+                k = self.alias[norm(n)]
+                return k, self.parts[k]
+        k = norm(names[0])
+        if k not in self.parts: self.parts, self.name = {**self.parts, k: STEPS[int(row[2])]}, {**self.name, k: names[0]}      # new dicts: another player may be reading the old ones
+        return k, self.parts[k]
 
     @classmethod
     def bones(cls, w):
@@ -249,7 +307,7 @@ class Question:
             if cap:
                 d = distance(w, t, cap)
                 if d <= cap and not other_thing(w, t): add(t, d)
-        if not close: return None
+        if not close: return self.film(FILMS.close(str(raw))) if self.films and not FILMS.exact(str(raw)) else None
         k = min(close, key=lambda k: (close[k], points(self.parts[k])))      # a tie goes to the better-known one
         return k, self.parts[k]
 
@@ -1648,6 +1706,7 @@ def main():
         except OSError as e: print('Port %d: %s' % (port, e), flush=True)
     if not srv: sys.exit('Could not open a port.')
     threading.Thread(target=ticker, daemon=True).start()
+    threading.Thread(target=FILMS.load, daemon=True).start()
     LEARNED.soon()                     # read what was learned before
     threading.Thread(target=BOOK.keep, daemon=True).start()
     signal.signal(signal.SIGTERM, lambda *a: sys.exit())       # Render says goodbye this way before a restart: save first
