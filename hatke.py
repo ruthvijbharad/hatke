@@ -932,7 +932,7 @@ KEEP_DAYS = 90
 MAX_SEEN = 5000        # players counted in one day
 class Book:
     """Each minute, what happened since the last save goes to the end of that day's list, as one line: {"b": its own number, "p": {player: row}}.
-    A row is seconds on the front page, in the daily quiz, solo and in party rooms, then games finished and the time last seen."""
+    A row is seconds on the front page, in the daily quiz, solo and in party rooms, then games finished, the time last seen and visits."""
     def __init__(self):
         clean = lambda k: os.environ.get(k, '').strip().strip('"\'').strip()
         url, self.key = clean('UPSTASH_REDIS_REST_URL').rstrip('/'), clean('UPSTASH_REDIS_REST_TOKEN')
@@ -984,7 +984,8 @@ class Book:
 
     def add(self, into, who, row):
         was = into.get(who)
-        into[who] = [*(a + b for a, b in zip(was[:5], row)), max(was[5], row[5])] if was else list(row)
+        row = [*row, 0][:7]                    # the first lines saved had no visits
+        into[who] = [*(a + b for a, b in zip(was[:5], row)), max(was[5], row[5]), was[6] + row[6]] if was else row
 
     def beat(self, d):
         """A page that is open says how long it was really being used since the last time."""
@@ -994,7 +995,7 @@ class Book:
         with self.lock:
             page = self.fresh.setdefault(today(), {})
             if who not in page and len(page) >= MAX_SEEN: return
-            self.add(page, who, [*secs, 1 if games == 1 else 0, int(time.time())])
+            self.add(page, who, [*secs, 1 if games == 1 else 0, int(time.time()), 1 if d.get('n') == 1 else 0])
             if d.get('bye'): self.live.pop(who, None)
             elif who in self.live or len(self.live) < MAX_SEEN: self.live[who] = time.monotonic()
 
@@ -1074,7 +1075,7 @@ class Book:
     def show(self, span):
         """What the owner's page shows for the last so many days."""
         book, t, now = self.days(), today(), time.monotonic()
-        start, people, where = max(1, t - span + 1), {}, [0] * 4
+        start, people, where, visits = max(1, t - span + 1), {}, [0] * 4, {}
         for day in sorted(book):
             for who, row in book[day].items():
                 p = people.setdefault(who, dict(first=day, secs=0, days=0, games=0, last=0))
@@ -1082,6 +1083,7 @@ class Book:
                     p['secs'] += sum(row[:4])
                     p['days'] += 1
                     p['games'] += row[4]
+                    visits[day] = visits.get(day, 0) + max(1, row[6])
                     p['last'] = max(p['last'], row[5])
                     for i in range(4): where[i] += row[i]
         mine = {k: p for k, p in people.items() if p['days']}
@@ -1096,8 +1098,8 @@ class Book:
                 notes.update(zip(flat[::2], map(json.loads, flat[1::2])))
             except OSError as e: self.fail(e)
         return dict(live=live, rooms=sum(1 for r in list(ROOMS.values()) if not r.test and r.players), saved=self.on, half=self.half, trouble=self.trouble, mail=bool(self.mail), mailbad=self.mailbad, now=int(time.time()), day=t,
-                    players=len(mine), fresh=sum(p['first'] >= start for p in mine.values()), secs=sum(where), where=where,
-                    chart=[[x, len(book.get(x, {})), sum(sum(r[:4]) for r in book.get(x, {}).values())] for x in range(start, t + 1)],
+                    players=len(mine), visits=sum(visits.values()), games=sum(p['games'] for p in mine.values()), fresh=sum(p['first'] >= start for p in mine.values()), secs=sum(where), where=where,
+                    chart=[[x, len(book.get(x, {})), sum(sum(r[:4]) for r in book.get(x, {}).values()), visits.get(x, 0)] for x in range(start, t + 1)],
                     people=[[k, mine[k]['secs'], mine[k]['days'], mine[k]['games'], mine[k]['last']] for k in top[:200]],
                     notes=[dict(id=k, **n) for k, n in sorted(notes.items(), key=lambda x: -x[1]['at'])[:300]])
 

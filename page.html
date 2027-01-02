@@ -460,7 +460,7 @@ textarea{display:block;width:100%;min-height:132px;border:0;border-radius:0;padd
 .lnk{font:inherit;text-decoration:underline;padding:10px 0;color:inherit}#menu .mfb{margin-top:20px}
 .tabs{display:flex;gap:8px}.tabs .b{flex:1;justify-content:center;font-size:16px;min-height:48px;padding:0 8px}.tabs .b[aria-pressed=true]{background:var(--ink);color:#fff}
 .nums{display:grid;grid-template-columns:1fr 1fr;border-top:2px solid var(--ink)}.nums div{padding:14px 0 16px;border-bottom:1px solid var(--s2)}.nums b{display:block;font-size:clamp(28px,8.4vw,40px);font-weight:800;letter-spacing:-.05em;line-height:1.1;white-space:nowrap}.nums span{font-size:14px;color:var(--low)}
-.nowon{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:600}.nowon i{width:10px;height:10px;border-radius:50%;background:#A9ABB1;flex:none}.nowon i.on{background:var(--pop)}
+.nowon{display:flex;align-items:center;gap:12px;font-size:18px;font-weight:600}.nowon b{font-size:40px;font-weight:800;letter-spacing:-.05em;margin-right:6px}.nowon i{width:10px;height:10px;border-radius:50%;background:#A9ABB1;flex:none}.nowon i.on{background:var(--pop)}
 .warn{border-left:4px solid var(--pop);padding:4px 0 4px 14px;font-size:15px;max-width:none}
 .cht{display:flex;align-items:flex-end;height:150px;border-bottom:1px solid var(--ink)}.cht button{flex:1;height:100%;min-width:0;display:flex;align-items:flex-end;justify-content:center;padding:0 1px}.cht i{display:block;width:100%;max-width:24px;height:calc(var(--h)*100%);min-height:0;border-radius:4px 4px 0 0;background:#8F929A}.cht button.on i{background:var(--pop)}.cht button:focus-visible{outline:2px solid var(--ink)}.cax{display:flex;justify-content:space-between;font-size:13px;color:var(--low)}.rdo{font-size:15px;max-width:none;min-height:22px}
 .whr{display:grid;gap:12px}.whr div{display:grid;grid-template-columns:1fr auto;gap:5px 12px;font-size:15px}.whr i{grid-column:1/-1;height:8px;background:var(--s2)}.whr i b{display:block;height:100%;background:var(--ink)}
@@ -2992,15 +2992,17 @@ function show(id){if(id!=='home')stopWall();document.body.dataset.at=id;document
 addEventListener('popstate',()=>location.reload());
 
 /* ---------------- time spent: a random number for this browser and seconds of real use, nothing else. Whoever has the owner page open isn't counted */
-let games=0,spot=0,acted=performance.now(),ticked=acted,sentAt=0,secs=[0,0,0,0];
+// a visit: the first use of the site after half an hour away
+let fresh=Date.now()-(+mem.get('at')||0)>18e5?1:0,games=0,spot=0,acted=performance.now(),ticked=acted,sentAt=0,secs=[0,0,0,0];
 const myId=(()=>{let i=mem.get('id');return()=>{if(!/^[0-9a-f]{16}$/.test(i||'')){i=[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('');mem.set('id',i)}return i}})();
 function beat(bye=0){const s=secs.map(Math.round),n=s.reduce((a,b)=>a+b,0);if(n<1||mem.get('admin'))return secs=[0,0,0,0];
-  const was=secs,g=games;secs=[0,0,0,0];games=0;sentAt=performance.now();
-  fetch('/',{method:'POST',keepalive:true,body:JSON.stringify({do:'beat',id:myId(),s,g,bye})}).then(r=>{if(!r.ok)throw 0}).catch(()=>{if(secs.concat(was).reduce((a,b)=>a+b,0)<80){secs=secs.map((x,i)=>x+was[i]);games=games||g}})}
+  if(Date.now()-(+mem.get('at')||0)>18e5)fresh=1;mem.set('at',Date.now());
+  const was=secs,g=games,v=fresh;secs=[0,0,0,0];games=fresh=0;sentAt=performance.now();
+  fetch('/',{method:'POST',keepalive:true,body:JSON.stringify({do:'beat',id:myId(),s,g,n:v,bye})}).then(r=>{if(!r.ok)throw 0}).catch(()=>{if(secs.concat(was).reduce((a,b)=>a+b,0)<80){secs=secs.map((x,i)=>x+was[i]);games=games||g}fresh=fresh||v})}
 ['pointerdown','pointermove','keydown','scroll','touchmove'].forEach(e=>addEventListener(e,()=>acted=performance.now(),{passive:true,capture:true}));
 setInterval(()=>{const now=performance.now(),d=Math.min(2,(now-ticked)/1000);ticked=now;if(document.hidden||now-acted>120000||document.body.dataset.at==='own')return;
   spot=room?3:S&&S.solo?(S.solo.set?2:1):!$('#home').hidden?0:location.pathname==='/daily'?1:spot||1;secs[spot]+=d;
-  const n=secs.reduce((a,b)=>a+b,0);if(n>=30||(!sentAt||games)&&n>=5)beat()},1000);
+  const n=secs.reduce((a,b)=>a+b,0);if(n>=30||!sentAt&&n>=2||games&&n>=5)beat()},1000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)beat(1);else acted=ticked=performance.now()});addEventListener('pagehide',()=>beat(1));
 
 /* ---------------- feedback: opens over any page */
@@ -3320,7 +3322,7 @@ async function admin(){D=null;S=null;room=token=null;clearTimeout(timer);clearIn
   const gate=t=>{page('own',`${logo()}<div class="bx"><h2>Admin</h2><form class="stack"><input id="ak" type="password" placeholder="Owner key" aria-label="Owner key" autocomplete="current-password"><button class="b go">Open</button><p class="msg" role="alert">${esc(t||'')}</p></form></div>`);once($('.own form'),async()=>{mem.set('admin',$('#ak').value.trim());const j=await ask1('info');if(j.bad){mem.set('admin',null);return j.bad}A=j;adminHome()})};
   if(!akey())return gate();
   let j;try{j=await ask1('info')}catch(e){return gate('That didn’t load. Try again.')}if(j.bad){mem.set('admin',null);return gate(j.bad)}A=j;adminHome()}
-const adminTabs=()=>`<div class="tabs"><button class="b" data-tab="who" aria-pressed="${atab==='who'}">Players</button><button class="b" data-tab="test" aria-pressed="${atab==='test'}">Test the game</button></div>`;
+const adminTabs=()=>`<div class="tabs"><button class="b" data-tab="who" aria-pressed="${atab==='who'}">Stats</button><button class="b" data-tab="test" aria-pressed="${atab==='test'}">Test the game</button></div>`;
 function tabbed(){$$('[data-tab]').forEach(b=>b.onclick=()=>{atab=b.dataset.tab;adminHome()});$('#out').onclick=()=>{mem.set('admin',null);location.href='/'}}
 function adminHome(){clearTimeout(statT);if(atab==='who')return players();const P=pickT;if(!P.day)P.day=Math.max(A.day,A.fresh||0);const last=Math.max(A.day+14,(A.fresh||0)+(A.days||0)-1);
   const date=d=>new Date(Date.UTC(2026,11,30+d)).toLocaleDateString('en-GB',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'});
@@ -3355,14 +3357,14 @@ async function players(){const mine={};statT=mine;let j;
   if(!here())return;if(j.bad){$('#pd').textContent=j.bad;return}
   const day=d=>new Date(Date.UTC(2026,11,30+d)).toLocaleDateString('en-GB',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'}),max=Math.max(1,...j.chart.map(x=>x[1])),wm=Math.max(1,...j.where),KIND={love:'Loves it',idea:'Idea',broken:'Problem'};
   $('#pd').innerHTML=`<div style="display:grid;gap:24px">${!j.saved?`<p class="warn">${j.half?'The database address or token on Render doesn’t look right, so':'No database is connected yet, so'} ${j.mail?'these numbers start from zero':'these numbers and the feedback are lost'} whenever the site restarts.${j.mail?' Feedback goes to your mail.':''}</p>`:j.trouble?`<p class="warn">${esc(j.trouble)} New visits wait here and are saved once it works again.</p>`:''}${j.mailbad?`<p class="warn">${esc(j.mailbad)}</p>`:''}
-  <p class="nowon" role="status"><i class="${j.live?'on':''}"></i>${j.live?`${j.live} on the site now`:'Nobody on the site now'}${j.rooms?`, ${nOf(j.rooms,'open room')}`:''}</p>
+  <p class="nowon" role="status"><i class="${j.live?'on':''}"></i><span><b>${j.live}</b> active right now${j.rooms?`, ${nOf(j.rooms,'open room')}`:''}</span></p>
   <div class="tabs" role="group" aria-label="Period">${[[1,'Today'],[7,'7 days'],[30,'30 days'],[90,'90 days']].map(([n,t])=>`<button class="b" data-span="${n}" aria-pressed="${n===span}">${t}</button>`).join('')}</div>
-  <div class="nums"><div><b>${j.players}</b><span>Players</span></div><div><b>${j.fresh}</b><span>New players</span></div><div><b>${dur(j.secs)}</b><span>Time spent in total</span></div><div><b>${dur(j.players?Math.round(j.secs/j.players):0)}</b><span>Average per player</span></div></div>
-  ${j.chart.length>1?`<div class="bx"><h3>Players each day</h3><p class="rdo" id="rdo" role="status"></p><div class="cht">${j.chart.map(([d,n,s],i)=>`<button type="button" data-i="${i}" aria-label="${day(d)}: ${nOf(n,'player')}, ${dur(s)}"><i style="--h:${n/max}"></i></button>`).join('')}</div><div class="cax"><span>${day(j.chart[0][0])}</span><span>Today</span></div></div>`:''}
+  <div class="nums"><div><b>${j.visits}</b><span>Visits</span></div><div><b>${j.players}</b><span>Unique devices</span></div><div><b>${j.fresh}</b><span>New devices</span></div><div><b>${j.games}</b><span>Games finished</span></div><div><b>${dur(j.secs)}</b><span>Time spent in total</span></div><div><b>${dur(j.players?Math.round(j.secs/j.players):0)}</b><span>Average per device</span></div></div>
+  ${j.chart.length>1?`<div class="bx"><h3>Devices each day</h3><p class="rdo" id="rdo" role="status"></p><div class="cht">${j.chart.map(([d,n,s,v],i)=>`<button type="button" data-i="${i}" aria-label="${day(d)}: ${nOf(n,'device')}, ${nOf(v,'visit')}, ${dur(s)}"><i style="--h:${n/max}"></i></button>`).join('')}</div><div class="cax"><span>${day(j.chart[0][0])}</span><span>Today</span></div></div>`:''}
   <div class="bx"><h3>Where the time goes</h3><div class="whr">${['Front page','Daily quiz','Solo','Party rooms'].map((t,i)=>`<div><span>${t}</span><span>${dur(j.where[i])}</span><i><b style="width:${j.where[i]/wm*100}%"></b></i></div>`).join('')}</div></div>
   <div class="bx"><h3>Feedback</h3>${j.notes.length?`<ul class="fbl">${j.notes.map(n=>`<li><div class="hd"><small>${KIND[n.kind]?KIND[n.kind]+', ':''}${ago(j.now-n.at)}</small><button type="button" class="lnk" data-drop="${esc(n.id)}"><small>Delete</small></button></div><p>${esc(n.text)}</p></li>`).join('')}</ul>`:'<p class="dim">Nothing yet. Messages sent from the site show up here.</p>'}</div>
-  <div class="bx"><h3>Players</h3>${j.people.length?`<table class="ppl"><tr><th>Player</th><th>Time</th><th>Days</th><th>Games</th><th>Last seen</th></tr>${j.people.slice(0,many).map(([k,s,d,g,l])=>`<tr><td>${nick(k)}</td><td>${dur(s)}</td><td>${d}</td><td>${g}</td><td>${ago(j.now-l)}</td></tr>`).join('')}</table>${j.people.length>many?'<button class="b s" id="mo">Show more</button>':''}`:'<p class="dim">No players in this period.</p>'}<p class="dim" style="font-size:14px;max-width:none">One player is one browser, and the names are made up. Time counts only while the page is open and in use. Devices signed in to this page aren’t counted.</p></div></div>`;
-  const say=i=>{const [d,n,s]=j.chart[i];$('#rdo').textContent=`${day(d)}: ${nOf(n,'player')}, ${dur(s)}`;$$('.cht button').forEach((b,k)=>b.classList.toggle('on',k===i))};
+  <div class="bx"><h3>Players</h3>${j.people.length?`<table class="ppl"><tr><th>Player</th><th>Time</th><th>Days</th><th>Games</th><th>Last seen</th></tr>${j.people.slice(0,many).map(([k,s,d,g,l])=>`<tr><td>${nick(k)}</td><td>${dur(s)}</td><td>${d}</td><td>${g}</td><td>${ago(j.now-l)}</td></tr>`).join('')}</table>${j.people.length>many?'<button class="b s" id="mo">Show more</button>':''}`:'<p class="dim">No players in this period.</p>'}<p class="dim" style="font-size:14px;max-width:none">One player is one browser on one device, and the names are made up. Coming back after 30 minutes is a new visit. Time counts only while the page is open and in use. Devices signed in to this page aren’t counted.</p></div></div>`;
+  const say=i=>{const [d,n,s,v]=j.chart[i];$('#rdo').textContent=`${day(d)}: ${nOf(n,'device')}, ${nOf(v,'visit')}, ${dur(s)}`;$$('.cht button').forEach((b,k)=>b.classList.toggle('on',k===i))};
   if($('.cht')){say(j.chart.length-1);$$('.cht button').forEach((b,i)=>b.onpointerenter=b.onfocus=b.onclick=()=>say(i))}
   $$('[data-span]').forEach(b=>b.onclick=()=>{span=+b.dataset.span;many=20;$$('[data-span]').forEach(x=>x.setAttribute('aria-pressed',x===b));players()});
   if($('#mo'))$('#mo').onclick=()=>{many+=180;players()};

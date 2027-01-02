@@ -26,7 +26,7 @@ On the free plan the site sleeps after 15 minutes with no visitors. The next vis
 Never put the key inside the code or on GitHub.
 
 ## Who plays, and feedback
-`/admin` opens on the **Players** page: players, time spent and the messages sent with the Feedback button. It asks for your `OWNER_KEY`.
+`/admin` opens on the **Stats** page: visits, who is active now, unique devices, time spent and the messages sent with the Feedback button. It asks for your `OWNER_KEY`.
 Render forgets its files at every restart, so these numbers need a free database:
 1. Make a free account on upstash.com and create a **Redis** database. Pick the region nearest Singapore.
 2. Copy its REST URL and REST token.
