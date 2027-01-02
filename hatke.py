@@ -85,6 +85,18 @@ therattipal;thirunelveli tirunelveli;thimila timila;thyagaraj thyagaraja tyagara
 viswanath;vishnuvardhan vishnuvardhana;waseem wasim;yadav yadava;zain zayn;zoro zorro;laddu ladoo laddoo;besanladdu besanladoo;coconutladdu
 coconutladoo;churmaladdu churmaladoo;halva halwa;motichoorladdu motichoorladoo;fernandes fernandez;amaravathi amaravati amravati;alisson
 allison;allyson alyson;chakkuli chakuli chakli;kollukattai kolukattai kozhukattai;pathaan pathan;liter litre'''
+# Two names of one thing: whichever is typed counts where the other is listed. Not used when the question is about the spelling of a name.
+ALSO = {w: set(row.split()) for row in '''dilli delhi newdelhi;kovai coimbatore;gauhati guwahati;palghat palakkad;bombay mumbai;calcutta kolkata;madras chennai
+bangalore bengaluru;banaras benares kashi varanasi;trichur thrissur;calicut kozhikode;quilon kollam;cochin kochi;trivandrum thiruvananthapuram
+tvm trivandrum thiruvananthapuram;alleppey alappuzha;cannanore kannur;vizag visakhapatnam vishakhapatnam;baroda vadodara;poona pune;mysore mysuru
+mangalore mangaluru;trichy tiruchirappalli;pondy pondicherry puducherry;ooty udhagamandalam;gurgaon gurugram;allahabad prayagraj;simla shimla
+orissa odisha;burma myanmar;ceylon srilanka;holland netherlands;america usa us unitedstates;uk unitedkingdom britain england;uae unitedarabemirates dubai
+persia iran;turkiye turkey;insta instagram;fb facebook;gpay googlepay;yt youtube;tamizh tamil;samskritam sanskrit;xmas christmas;omlet omelet omelette
+riksha rickshaw;chita cheetah;gujrathi gujarati;columbia colombia;maldiv maldives;lychi lychee litchi;nayka nykaa;neckles necklace;berger burger;tigger tiger;cheez cheese;whatsup whatsapp;loin lion;snakeandlader snakesandladders
+dulkarsalman dulquersalmaan;robo enthiran
+threeidiots 3idiots;uppumavu uppuma upma;tv television;fridge refrigerator;cycle bicycle;aeroplane airplane plane;hippo hippopotamus
+rhino rhinoceros;chimp chimpanzee;croc crocodile;maccas mcdonalds;kohli viratkohli;cr7 cristianoronaldo ronaldo;srk shahrukhkhan;msd msdhoni dhoni;mahi msdhoni dhoni
+gandhiji mahatmagandhi gandhi;tt tabletennis pingpong;bike motorbike motorcycle;laddoo laddu;brinjal eggplant aubergine;curd yogurt yoghurt;maths mathematics math'''.replace('\n', ';').split(';') for w in row.split()[:1]}
 NAMES, WORDS, TWINS = {}, frozenset(beside('words.txt').decode().split()), {}      # NAMES: every listed name, and the numbers of the lines it is in
 def learn_names(sets):
     n = 0
@@ -138,7 +150,8 @@ class Question:
             for i, w in enumerate(d['w'].split()): self.parts[w] = tuple(v[2*i:2*i+2])
             self.tips = d['tips']
         for k in HUSH & set(self.tips): del self.tips[k]
-        self._sounds = None
+        self._sounds = self._ears = None
+        self.spelt = bool(re.search(r'\b(letters?|name|words?|starts?|ends?|spell\w*|vowels?)\b', self.text[5:]))      # about how a name is written
 
     @staticmethod
     def sound(w):
@@ -148,6 +161,23 @@ class Question:
         w = re.sub(r'(?<=[bcdfgjklmnprstvC])h', '', w)
         w = re.sub(r'(.)\1+', r'\1', w)
         return re.sub(r'(?<=...)[ah]+$', '', w)
+
+    @staticmethod
+    def ear(w):
+        """Looser than sound: which vowel it is no longer matters, only where one is. Egle and Eagle, Cheez and Cheese, Nayka and Nykaa."""
+        w = re.sub('^g(?=[ei])', 'j', re.sub('(?<=..)e$', '', w))
+        for a, b in (('ph','f'),('sch','sk'),('sh','s'),('ch','C'),('ck','k')): w = w.replace(a, b)
+        w = re.sub('c(?=[eiy])', 's', w)
+        for a, b in (('c','k'),('q','k'),('x','ks'),('w','v'),('z','s')): w = w.replace(a, b)
+        w = re.sub(r'(?<=[bcdfgjklmnprstvC])h', '', w)
+        return re.sub(r'(.)\1+', r'\1', re.sub('[aeiouy]+', 'a', w))
+
+    def ears(self):
+        if self._ears is None:
+            m = {}
+            for t in (self.alias or self.parts): m.setdefault(self.ear(t), []).append(t)
+            self._ears = m
+        return self._ears
 
     def sounds(self):
         if self._sounds is None:
@@ -166,6 +196,9 @@ class Question:
             tries = [w, bare] + ([w[:-1]] if w.endswith('s') else [w + 's']) + ([w[:-2]] if re.search('(o|x|ch|sh)es$', w) else [])
             for t in tries:
                 if t in self.alias and not (t != bare and w + ' ' + t in APART): return self.alias[t], self.parts[self.alias[t]]
+            if not self.spelt and not self.rule:
+                for t in ALSO.get(w, ()):
+                    if t in self.alias: return self.alias[t], self.parts[self.alias[t]]
             same = {self.alias[t] for t in self.alias if self.sound(t) == self.sound(w) and not other_thing(w, t)} if self.sound(w) in self.sounds() else ()       # another spelling of the same name
             if len(self.sound(w)) > 3 and len(same) == 1:
                 k = next(iter(same))
@@ -203,14 +236,16 @@ class Question:
         close = {}
         def add(t, d):
             k = self.alias[t]
-            close[k] = min(close.get(k, 9), d)
-        bone, sound = self.bones(w), self.sound(w)
+            close[k] = min(close.get(k, (9,)), (d, t[0] != w[0], self.sound(t) != sound, self.ear(t) != ear))
+        bone, sound, ear = self.bones(w), self.sound(w), self.ear(w)
+        alike = set(self.ears().get(ear, ())) if len(ear) > 2 else ()
         for t in self.alias:
             if abs(len(t) - len(w)) > 3: continue
             same = t[0] == w[0] or self.sound(t)[:1] == sound[:1]
             cap = 2 if len(w) >= 8 else 1 if len(w) >= 5 else 0
             if same and len(bone) >= 3 and self.bones(t) == bone: cap = max(cap, 2 if len(w) < 7 else 3)
-            if self.sound(t) == sound: cap = max(cap, 2)
+            if self.sound(t) == sound or t in alike and len(w) > 5: cap = max(cap, 2)
+            elif t in alike and len(t) != len(w): cap = max(cap, 1)      # Egle is Eagle, but Nivo is not Nova: for short names with another vowel the game asks
             if cap:
                 d = distance(w, t, cap)
                 if d <= cap and not other_thing(w, t): add(t, d)
@@ -223,9 +258,9 @@ class Question:
         w, pool = norm(raw), self.alias or self.parts
         if len(w) < 3 or len(w) > 40 or w in self.no: return []
         limit = 1 if len(w) < 7 else 2
-        found = {}
-        def add(t):
-            if w in NAMES and other_thing(w, t): return
+        found, ear = {}, self.ear(w)
+        def add(t, limit=limit):
+            if other_thing(w, t) and (t in HUSH or not (len(w) > 5 and distance(w, t, 1) < 2 or len(ear) > 2 and (self.sound(t) == self.sound(w) if w in NAMES else self.ear(t) == ear) and distance(w, t, 2) < 3)): return      # a real word: ask only if it sounds the same
             if abs(len(t) - len(w)) <= limit + 1:
                 d = distance(w, t, limit + 1)
                 if d <= limit or (d <= limit + 1 and len(self.sound(w)) > 3 and self.sound(t) == self.sound(w)):
@@ -239,6 +274,9 @@ class Question:
             m, key = self.sounds(), self.sound(w)
             for s in ([key] if len(w) < 7 else [key, *typos(key)]):
                 for t in m.get(s, ()): add(t)
+        if self.theme and len(ear) > 2:
+            for t in self.ears().get(ear, ()):
+                add(t, 2)
         if self.theme and not found and len(w) > 3:      # part of a longer name
             mine = set(re.findall('[a-z0-9]+', raw.lower()))
             for words, k in self.words:
@@ -831,7 +869,7 @@ class Room:
         Q, clean, near, now = ask
         p['busy'] = False
         if p not in self.players or self.phase != 'ask' or (self.q, self.refs) != now or p['answer']: return {}
-        if got and near and got[1] >= .85:       # another spelling or name of something on the list
+        if got and near and got[1] >= .85 and not other_thing(norm(clean), norm(near[0])):       # another spelling or name of something on the list
             hit = Q.check(near[0])
             if hit:
                 if clean in p['tries']: p['tries'].remove(clean)
@@ -1049,7 +1087,7 @@ def answer_alone(refs, d, ip):
     more = {'ch': 1} if open_ else {}              # the page then offers a Challenge button
     if open_ and JUDGE.ready() and allow(ip, 'quizai', 12, 60):
         got = first_look(Q, raw, near, india)
-        if got and near and got[1] >= .85:
+        if got and near and got[1] >= .85 and not other_thing(norm(raw), norm(near[0])):
             hit = Q.check(near[0])
             if hit: return dict(name=Q.name.get(hit[0], near[0]), pts=points(hit[1]), parts=hit[1], tips=tips(points(hit[1]), hit[0]))
         if not got and not near: return {'bad': 'We couldn’t check that one. Try another.', **more}
