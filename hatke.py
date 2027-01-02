@@ -920,7 +920,7 @@ def ticker():
 LAN = ''
 class Handler(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
-    timeout = 40
+    timeout = 120      # Render reuses a quiet connection for up to 75 s; if we hang up first, a visitor can get a 502
     def log_message(self, *a): pass
     def send(self, body, kind='application/json', code=200, keep='no-store'):
         self.send_response(code)
